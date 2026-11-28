@@ -1,0 +1,2342 @@
+{
+  "summary": {
+    "n_frames": 1200,
+    "duration_s": 40.0,
+    "fps_source": 30.0,
+    "processing_fps": 33.46,
+    "frame_latency_median_ms": 29.89,
+    "frame_latency_p95_ms": 45.86,
+    "wall_seconds": 37.52,
+    "wall_fps": 31.98,
+    "decode_ms_median": 1.94,
+    "total_events": 16,
+    "severe_events": 12,
+    "avg_risk_score": 44.3,
+    "n_tracks": 61,
+    "by_type": {
+      "pedestrian": 5,
+      "turning": 2,
+      "head_on": 5,
+      "rear_end": 3,
+      "lane_change": 1
+    },
+    "latency_ms": {
+      "detection": 0.2,
+      "privacy": 14.99,
+      "tracking": 2.22,
+      "trajectory": 2.14,
+      "conflict": 1.86,
+      "overlay": 7.53
+    },
+    "total_latency_ms": 28.93,
+    "homography_error_m": 4.76837158203125e-07,
+    "detector": "ReplayDetector",
+    "event_funnel": {
+      "episodes_opened": 84,
+      "rejected_proximity_gate": 63,
+      "emitted": 16,
+      "rejected_too_short": 2,
+      "rejected_pet_measured_above_threshold": 3
+    },
+    "privacy": {
+      "frames": 1200,
+      "faces_blurred": 20128,
+      "plates_blurred": 14036,
+      "held_regions": 32049,
+      "motion_regions": 738,
+      "zone_regions": 0,
+      "secondary_regions": 0,
+      "detector_errors": 0,
+      "dropout_events": 0,
+      "fallback_frames": 25,
+      "dropped_frames": 0,
+      "fallback_reasons": {
+        "motion_warmup": 25
+      },
+      "mean_blurred_area": 0.1214
+    }
+  },
+  "site": "Giao lộ mô phỏng (benchmark có ground truth)",
+  "events": [
+    {
+      "event_id": "CF00001",
+      "frame_idx": 280,
+      "t": 9.333,
+      "track_a": 10,
+      "track_b": 19,
+      "cls_a": "pedestrian",
+      "cls_b": "motorcycle",
+      "ttc": null,
+      "pet": 1.367,
+      "conflict_type": "pedestrian",
+      "risk_score": 16.1,
+      "risk_level": "low",
+      "location": [
+        6.455364411902247,
+        19.390257683819875
+      ],
+      "location_px": [
+        870.850768034282,
+        710.8882746738632
+      ],
+      "approach_angle": 93.4,
+      "rel_speed": 5.89,
+      "gap": 1.82,
+      "reasons": [
+        "Có người đi bộ tham gia - nhóm đối tượng dễ tổn thương nhất",
+        "Khoảng cách giữa hai phương tiện chỉ 1.8 m",
+        "Tốc độ tiếp cận cao 5.9 m/s (~21 km/h)",
+        "Kiểu xung đột: Người đi bộ giữa Người đi bộ và Xe máy (góc tiếp cận 93°)",
+        "PET 1.37s - hai đối tượng đi qua cùng một điểm cách nhau quá ngắn (ngưỡng 1.5s)"
+      ],
+      "severity_terms": {
+        "ttc": 0.0,
+        "pet": 0.234,
+        "rel_speed": 0.424,
+        "type": 0.38,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -1.652
+      },
+      "pet_pred": 1.37,
+      "pet_measured": 1.367,
+      "pet_status": "measured",
+      "pet_source": "measured",
+      "pet_times": {
+        "a_in": 7.217,
+        "a_out": 8.15,
+        "b_in": 9.517,
+        "b_out": 9.733,
+        "first": "a"
+      },
+      "contact": "near_miss",
+      "t_open": 9.333,
+      "t_emit": 11.567
+    },
+    {
+      "event_id": "CF00002",
+      "frame_idx": 348,
+      "t": 11.6,
+      "track_a": 10,
+      "track_b": 20,
+      "cls_a": "pedestrian",
+      "cls_b": "car",
+      "ttc": null,
+      "pet": 0.667,
+      "conflict_type": "pedestrian",
+      "risk_score": 21.2,
+      "risk_level": "low",
+      "location": [
+        -5.665461775474229,
+        19.042414055363285
+      ],
+      "location_px": [
+        599.1633677402315,
+        478.52644461894795
+      ],
+      "approach_angle": 89.7,
+      "rel_speed": 7.19,
+      "gap": 0.68,
+      "reasons": [
+        "Có người đi bộ tham gia - nhóm đối tượng dễ tổn thương nhất",
+        "Tốc độ tiếp cận cao 7.2 m/s (~26 km/h)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.7 m",
+        "PET 0.67s - hai đối tượng đi qua cùng một điểm cách nhau quá ngắn (ngưỡng 1.5s)",
+        "Kiểu xung đột: Người đi bộ giữa Người đi bộ và Ô tô (góc tiếp cận 90°)"
+      ],
+      "severity_terms": {
+        "ttc": 0.0,
+        "pet": 0.48,
+        "rel_speed": 0.518,
+        "type": 0.38,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -1.313
+      },
+      "pet_pred": 0.047,
+      "pet_measured": 0.667,
+      "pet_status": "measured",
+      "pet_source": "measured",
+      "pet_times": {
+        "a_in": 17.183,
+        "a_out": 18.4,
+        "b_in": 15.783,
+        "b_out": 16.517,
+        "first": "b"
+      },
+      "contact": "near_miss",
+      "t_open": 11.6,
+      "t_emit": 18.4
+    },
+    {
+      "event_id": "CF00003",
+      "frame_idx": 527,
+      "t": 17.567,
+      "track_a": 10,
+      "track_b": 22,
+      "cls_a": "pedestrian",
+      "cls_b": "motorcycle",
+      "ttc": 0.157,
+      "pet": 0.0,
+      "conflict_type": "pedestrian",
+      "risk_score": 91.3,
+      "risk_level": "high",
+      "location": [
+        -6.477063062056114,
+        19.13161124904953
+      ],
+      "location_px": [
+        389.86269889308903,
+        667.0908449877011
+      ],
+      "approach_angle": 78.9,
+      "rel_speed": 6.33,
+      "gap": 0.05,
+      "reasons": [
+        "TTC chỉ còn 0.16s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "PET 0.00s - hai đối tượng đi qua cùng một điểm cách nhau quá ngắn (ngưỡng 1.5s)",
+        "Có người đi bộ tham gia - nhóm đối tượng dễ tổn thương nhất",
+        "Khoảng cách giữa hai phương tiện chỉ 0.1 m",
+        "Tốc độ tiếp cận cao 6.3 m/s (~23 km/h)",
+        "Kiểu xung đột: Người đi bộ giữa Người đi bộ và Xe máy (góc tiếp cận 79°)"
+      ],
+      "severity_terms": {
+        "ttc": 2.6,
+        "pet": 1.6,
+        "rel_speed": 0.456,
+        "type": 0.38,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 2.346
+      },
+      "pet_pred": 0.0,
+      "pet_measured": 0.0,
+      "pet_status": "simultaneous",
+      "pet_source": "measured",
+      "pet_times": {
+        "a_in": 17.75,
+        "a_out": 18.883,
+        "b_in": 17.45,
+        "b_out": 17.817,
+        "first": "b"
+      },
+      "contact": "body_overlap",
+      "t_open": 12.967,
+      "t_emit": 19.867
+    },
+    {
+      "event_id": "CF00004",
+      "frame_idx": 615,
+      "t": 20.5,
+      "track_a": 25,
+      "track_b": 28,
+      "cls_a": "truck",
+      "cls_b": "motorcycle",
+      "ttc": 0.0,
+      "pet": null,
+      "conflict_type": "turning",
+      "risk_score": 67.4,
+      "risk_level": "medium",
+      "location": [
+        -3.0828757348290825,
+        31.12120543155186
+      ],
+      "location_px": [
+        546.6252988037079,
+        478.4116078793107
+      ],
+      "approach_angle": 173.3,
+      "rel_speed": 7.85,
+      "gap": 0.0,
+      "reasons": [
+        "TTC chỉ còn 0.00s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Tốc độ tiếp cận cao 7.8 m/s (~28 km/h)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.0 m",
+        "Kiểu xung đột: Chuyển hướng giữa Xe tải/Bus và Xe máy (góc tiếp cận 173°)"
+      ],
+      "severity_terms": {
+        "ttc": 2.6,
+        "pet": 0.0,
+        "rel_speed": 0.565,
+        "type": 0.253,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 0.728
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "collision_suspected",
+      "t_open": 20.133,
+      "t_emit": 22.5
+    },
+    {
+      "event_id": "CF00005",
+      "frame_idx": 602,
+      "t": 20.067,
+      "track_a": 16,
+      "track_b": 36,
+      "cls_a": "pedestrian",
+      "cls_b": "truck",
+      "ttc": 0.299,
+      "pet": null,
+      "conflict_type": "pedestrian",
+      "risk_score": 56.8,
+      "risk_level": "medium",
+      "location": [
+        7.682938744936538,
+        15.66288353224723
+      ],
+      "location_px": [
+        994.2790481064164,
+        863.1029081394133
+      ],
+      "approach_angle": 61.0,
+      "rel_speed": 11.75,
+      "gap": 0.55,
+      "reasons": [
+        "TTC chỉ còn 0.30s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Có người đi bộ tham gia - nhóm đối tượng dễ tổn thương nhất",
+        "Tốc độ tiếp cận cao 11.8 m/s (~42 km/h)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.6 m",
+        "Kiểu xung đột: Người đi bộ giữa Người đi bộ và Xe tải/Bus (góc tiếp cận 61°)"
+      ],
+      "severity_terms": {
+        "ttc": 1.739,
+        "pet": 0.0,
+        "rel_speed": 0.846,
+        "type": 0.38,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 0.275
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "no_zone",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "near_miss",
+      "t_open": 19.833,
+      "t_emit": 23.533
+    },
+    {
+      "event_id": "CF00006",
+      "frame_idx": 589,
+      "t": 19.633,
+      "track_a": 24,
+      "track_b": 25,
+      "cls_a": "motorcycle",
+      "cls_b": "truck",
+      "ttc": 0.496,
+      "pet": null,
+      "conflict_type": "head_on",
+      "risk_score": 29.5,
+      "risk_level": "low",
+      "location": [
+        -3.137406301599224,
+        30.039511629189796
+      ],
+      "location_px": [
+        574.16330658381,
+        559.3690321231203
+      ],
+      "approach_angle": 154.6,
+      "rel_speed": 5.92,
+      "gap": 0.0,
+      "reasons": [
+        "TTC chỉ còn 0.50s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.0 m",
+        "Tốc độ tiếp cận cao 5.9 m/s (~21 km/h)",
+        "Kiểu xung đột: Đối đầu giữa Xe máy và Xe tải/Bus (góc tiếp cận 155°)"
+      ],
+      "severity_terms": {
+        "ttc": 1.048,
+        "pet": 0.0,
+        "rel_speed": 0.426,
+        "type": 0.343,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -0.872
+      },
+      "pet_pred": 0.0,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "body_overlap",
+      "t_open": 19.267,
+      "t_emit": 23.7
+    },
+    {
+      "event_id": "CF00007",
+      "frame_idx": 659,
+      "t": 21.967,
+      "track_a": 25,
+      "track_b": 30,
+      "cls_a": "truck",
+      "cls_b": "motorcycle",
+      "ttc": 0.676,
+      "pet": null,
+      "conflict_type": "head_on",
+      "risk_score": 21.0,
+      "risk_level": "low",
+      "location": [
+        -2.9833870279337367,
+        32.28592714641399
+      ],
+      "location_px": [
+        551.6933367110445,
+        464.4051675202853
+      ],
+      "approach_angle": 177.3,
+      "rel_speed": 3.54,
+      "gap": 1.04,
+      "reasons": [
+        "TTC chỉ còn 0.68s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 1.0 m",
+        "Kiểu xung đột: Đối đầu giữa Xe tải/Bus và Xe máy (góc tiếp cận 177°)"
+      ],
+      "severity_terms": {
+        "ttc": 0.769,
+        "pet": 0.0,
+        "rel_speed": 0.255,
+        "type": 0.343,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -1.323
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "near_miss",
+      "t_open": 21.333,
+      "t_emit": 25.833
+    },
+    {
+      "event_id": "CF00008",
+      "frame_idx": 727,
+      "t": 24.233,
+      "track_a": 38,
+      "track_b": 39,
+      "cls_a": "car",
+      "cls_b": "motorcycle",
+      "ttc": 0.0,
+      "pet": null,
+      "conflict_type": "rear_end",
+      "risk_score": 58.1,
+      "risk_level": "medium",
+      "location": [
+        -3.3971336997065915,
+        49.84622264667516
+      ],
+      "location_px": [
+        569.3066665170182,
+        275.21382265440263
+      ],
+      "approach_angle": 14.4,
+      "rel_speed": 4.0,
+      "gap": 0.0,
+      "reasons": [
+        "TTC chỉ còn 0.00s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.0 m",
+        "Kiểu xung đột: Tạt đầu/đâm đuôi giữa Ô tô và Xe máy (góc tiếp cận 14°)"
+      ],
+      "severity_terms": {
+        "ttc": 2.6,
+        "pet": 0.0,
+        "rel_speed": 0.288,
+        "type": 0.128,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 0.326
+      },
+      "pet_pred": 0.13,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "collision_suspected",
+      "t_open": 23.933,
+      "t_emit": 26.3
+    },
+    {
+      "event_id": "CF00009",
+      "frame_idx": 750,
+      "t": 25.0,
+      "track_a": 28,
+      "track_b": 33,
+      "cls_a": "motorcycle",
+      "cls_b": "motorcycle",
+      "ttc": 0.81,
+      "pet": 0.2,
+      "conflict_type": "lane_change",
+      "risk_score": 51.1,
+      "risk_level": "medium",
+      "location": [
+        -2.7182735057608474,
+        29.18968114019581
+      ],
+      "location_px": [
+        585.0259045251655,
+        488.04940707774944
+      ],
+      "approach_angle": 149.5,
+      "rel_speed": 4.65,
+      "gap": 0.42,
+      "reasons": [
+        "PET 0.20s - hai đối tượng đi qua cùng một điểm cách nhau quá ngắn (ngưỡng 1.5s)",
+        "TTC chỉ còn 0.81s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.4 m",
+        "Kiểu xung đột: Chuyển làn giữa Xe máy và Xe máy (góc tiếp cận 150°)"
+      ],
+      "severity_terms": {
+        "ttc": 0.642,
+        "pet": 1.6,
+        "rel_speed": 0.335,
+        "type": 0.157,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 0.044
+      },
+      "pet_pred": 0.0,
+      "pet_measured": 0.2,
+      "pet_status": "measured",
+      "pet_source": "measured",
+      "pet_times": {
+        "a_in": 26.083,
+        "a_out": 26.983,
+        "b_in": 25.317,
+        "b_out": 25.883,
+        "first": "b"
+      },
+      "contact": "near_miss",
+      "t_open": 23.733,
+      "t_emit": 28.033
+    },
+    {
+      "event_id": "CF00010",
+      "frame_idx": 744,
+      "t": 24.8,
+      "track_a": 34,
+      "track_b": 39,
+      "cls_a": "motorcycle",
+      "cls_b": "motorcycle",
+      "ttc": 1.717,
+      "pet": null,
+      "conflict_type": "rear_end",
+      "risk_score": 11.5,
+      "risk_level": "low",
+      "location": [
+        -3.327808184450687,
+        44.02156188188747
+      ],
+      "location_px": [
+        563.7950282635738,
+        316.5057308072675
+      ],
+      "approach_angle": 9.3,
+      "rel_speed": 3.04,
+      "gap": 2.62,
+      "reasons": [
+        "TTC chỉ còn 1.72s - thời gian tới va chạm gấp (ngưỡng cảnh báo 3.0s)",
+        "Kiểu xung đột: Tạt đầu/đâm đuôi giữa Xe máy và Xe máy (góc tiếp cận 9°)"
+      ],
+      "severity_terms": {
+        "ttc": 0.303,
+        "pet": 0.0,
+        "rel_speed": 0.219,
+        "type": 0.128,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -2.04
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "near_miss",
+      "t_open": 24.167,
+      "t_emit": 28.267
+    },
+    {
+      "event_id": "CF00011",
+      "frame_idx": 785,
+      "t": 26.167,
+      "track_a": 38,
+      "track_b": 41,
+      "cls_a": "car",
+      "cls_b": "motorcycle",
+      "ttc": 0.188,
+      "pet": null,
+      "conflict_type": "head_on",
+      "risk_score": 62.6,
+      "risk_level": "medium",
+      "location": [
+        -2.7578822881882257,
+        53.479249341727325
+      ],
+      "location_px": [
+        585.5248540777643,
+        252.1662622864517
+      ],
+      "approach_angle": 179.7,
+      "rel_speed": 4.64,
+      "gap": 0.87,
+      "reasons": [
+        "TTC chỉ còn 0.19s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.9 m",
+        "Kiểu xung đột: Đối đầu giữa Ô tô và Xe máy (góc tiếp cận 180°)"
+      ],
+      "severity_terms": {
+        "ttc": 2.6,
+        "pet": 0.0,
+        "rel_speed": 0.334,
+        "type": 0.271,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 0.515
+      },
+      "pet_pred": 0.0,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "near_miss",
+      "t_open": 25.6,
+      "t_emit": 28.267
+    },
+    {
+      "event_id": "CF00012",
+      "frame_idx": 968,
+      "t": 32.267,
+      "track_a": 14,
+      "track_b": 44,
+      "cls_a": "pedestrian",
+      "cls_b": "motorcycle",
+      "ttc": null,
+      "pet": 1.267,
+      "conflict_type": "pedestrian",
+      "risk_score": 19.7,
+      "risk_level": "low",
+      "location": [
+        4.244786928515252,
+        40.378926645498545
+      ],
+      "location_px": [
+        778.051583673164,
+        349.0923587688606
+      ],
+      "approach_angle": 105.0,
+      "rel_speed": 9.1,
+      "gap": 1.53,
+      "reasons": [
+        "Có người đi bộ tham gia - nhóm đối tượng dễ tổn thương nhất",
+        "Tốc độ tiếp cận cao 9.1 m/s (~33 km/h)",
+        "Khoảng cách giữa hai phương tiện chỉ 1.5 m",
+        "Kiểu xung đột: Người đi bộ giữa Người đi bộ và Xe máy (góc tiếp cận 105°)",
+        "PET 1.27s - hai đối tượng đi qua cùng một điểm cách nhau quá ngắn (ngưỡng 1.5s)"
+      ],
+      "severity_terms": {
+        "ttc": 0.0,
+        "pet": 0.253,
+        "rel_speed": 0.655,
+        "type": 0.38,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -1.402
+      },
+      "pet_pred": 1.116,
+      "pet_measured": 1.267,
+      "pet_status": "measured",
+      "pet_source": "measured",
+      "pet_times": {
+        "a_in": 33.983,
+        "a_out": 34.667,
+        "b_in": 32.417,
+        "b_out": 32.717,
+        "first": "b"
+      },
+      "contact": "near_miss",
+      "t_open": 32.267,
+      "t_emit": 34.667
+    },
+    {
+      "event_id": "CF00013",
+      "frame_idx": 999,
+      "t": 33.3,
+      "track_a": 41,
+      "track_b": 50,
+      "cls_a": "motorcycle",
+      "cls_b": "car",
+      "ttc": 0.387,
+      "pet": null,
+      "conflict_type": "head_on",
+      "risk_score": 32.1,
+      "risk_level": "low",
+      "location": [
+        -2.751332908343252,
+        54.58923352711962
+      ],
+      "location_px": [
+        586.2593017384247,
+        245.33558652398892
+      ],
+      "approach_angle": 176.8,
+      "rel_speed": 4.53,
+      "gap": 1.41,
+      "reasons": [
+        "TTC chỉ còn 0.39s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 1.4 m",
+        "Kiểu xung đột: Đối đầu giữa Xe máy và Ô tô (góc tiếp cận 177°)"
+      ],
+      "severity_terms": {
+        "ttc": 1.344,
+        "pet": 0.0,
+        "rel_speed": 0.326,
+        "type": 0.271,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -0.749
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "near_miss",
+      "t_open": 33.067,
+      "t_emit": 35.967
+    },
+    {
+      "event_id": "CF00014",
+      "frame_idx": 960,
+      "t": 32.0,
+      "track_a": 39,
+      "track_b": 40,
+      "cls_a": "motorcycle",
+      "cls_b": "bicycle",
+      "ttc": 0.0,
+      "pet": 0.0,
+      "conflict_type": "turning",
+      "risk_score": 88.1,
+      "risk_level": "high",
+      "location": [
+        -4.641901105608391,
+        31.583696986380648
+      ],
+      "location_px": [
+        514.8715770431584,
+        435.8818274782828
+      ],
+      "approach_angle": 37.2,
+      "rel_speed": 3.65,
+      "gap": 0.0,
+      "reasons": [
+        "TTC chỉ còn 0.00s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "PET 0.00s - hai đối tượng đi qua cùng một điểm cách nhau quá ngắn (ngưỡng 1.5s)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.0 m",
+        "Kiểu xung đột: Chuyển hướng giữa Xe máy và Xe đạp (góc tiếp cận 37°)"
+      ],
+      "severity_terms": {
+        "ttc": 2.6,
+        "pet": 1.6,
+        "rel_speed": 0.263,
+        "type": 0.226,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 1.999
+      },
+      "pet_pred": 0.0,
+      "pet_measured": 0.0,
+      "pet_status": "contact",
+      "pet_source": "measured",
+      "pet_times": {
+        "a_in": 31.95,
+        "a_out": 35.933,
+        "b_in": 31.183,
+        "b_out": 35.933,
+        "first": "b"
+      },
+      "contact": "collision_suspected",
+      "t_open": 31.7,
+      "t_emit": 36.2
+    },
+    {
+      "event_id": "CF00015",
+      "frame_idx": 1114,
+      "t": 37.133,
+      "track_a": 38,
+      "track_b": 41,
+      "cls_a": "car",
+      "cls_b": "motorcycle",
+      "ttc": 0.0,
+      "pet": null,
+      "conflict_type": "rear_end",
+      "risk_score": 56.5,
+      "risk_level": "medium",
+      "location": [
+        -2.7931114411546942,
+        49.37101642138611
+      ],
+      "location_px": [
+        580.9844780976864,
+        277.6644426130804
+      ],
+      "approach_angle": 8.6,
+      "rel_speed": 3.12,
+      "gap": 0.0,
+      "reasons": [
+        "TTC chỉ còn 0.00s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Khoảng cách giữa hai phương tiện chỉ 0.0 m",
+        "Kiểu xung đột: Tạt đầu/đâm đuôi giữa Ô tô và Xe máy (góc tiếp cận 9°)"
+      ],
+      "severity_terms": {
+        "ttc": 2.6,
+        "pet": 0.0,
+        "rel_speed": 0.225,
+        "type": 0.128,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": 0.263
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "parallel",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "body_overlap",
+      "t_open": 37.133,
+      "t_emit": 39.5
+    },
+    {
+      "event_id": "CF00016",
+      "frame_idx": 1117,
+      "t": 37.233,
+      "track_a": 38,
+      "track_b": 50,
+      "cls_a": "car",
+      "cls_b": "car",
+      "ttc": 0.526,
+      "pet": null,
+      "conflict_type": "head_on",
+      "risk_score": 25.2,
+      "risk_level": "low",
+      "location": [
+        -2.6476113755245367,
+        51.78410234351601
+      ],
+      "location_px": [
+        586.3758327449676,
+        265.89286184194737
+      ],
+      "approach_angle": 171.8,
+      "rel_speed": 5.73,
+      "gap": 2.7,
+      "reasons": [
+        "TTC chỉ còn 0.53s - thời gian tới va chạm rất gấp (ngưỡng cảnh báo 3.0s)",
+        "Tốc độ tiếp cận cao 5.7 m/s (~21 km/h)",
+        "Kiểu xung đột: Đối đầu giữa Ô tô và Ô tô (góc tiếp cận 172°)"
+      ],
+      "severity_terms": {
+        "ttc": 0.989,
+        "pet": 0.0,
+        "rel_speed": 0.413,
+        "type": 0.199,
+        "time": 0.0,
+        "bias": -2.69,
+        "z": -1.09
+      },
+      "pet_pred": null,
+      "pet_measured": null,
+      "pet_status": "no_zone",
+      "pet_source": "",
+      "pet_times": {
+        "a_in": null,
+        "a_out": null,
+        "b_in": null,
+        "b_out": null
+      },
+      "contact": "near_miss",
+      "t_open": 37.1,
+      "t_emit": 39.967
+    }
+  ],
+  "behaviors": [
+    {
+      "track_id": 1,
+      "label": "tang_toc_dot_ngot",
+      "label_vi": "Tăng tốc đột ngột",
+      "confidence": 0.913,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 11,
+      "label": "tang_toc_dot_ngot",
+      "label_vi": "Tăng tốc đột ngột",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 24,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 0.941,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 25,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 33,
+      "label": "tang_toc_dot_ngot",
+      "label_vi": "Tăng tốc đột ngột",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 34,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 35,
+      "label": "tang_toc_dot_ngot",
+      "label_vi": "Tăng tốc đột ngột",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 38,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 39,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 40,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 41,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 45,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    },
+    {
+      "track_id": 50,
+      "label": "phanh_gap",
+      "label_vi": "Phanh gấp",
+      "confidence": 1.0,
+      "source": "rule",
+      "risky": true
+    }
+  ],
+  "risk_map": {
+    "bounds": {
+      "x_min": -38.70408630371094,
+      "y_min": 12.974538803100586,
+      "x_max": 38.649864196777344,
+      "y_max": 62.221832275390625
+    },
+    "grid_size": 2.0,
+    "nx": 39,
+    "ny": 25,
+    "cells": [
+      {
+        "x": -3.7,
+        "y": 31.97,
+        "v": 1.0
+      },
+      {
+        "x": -3.7,
+        "y": 29.97,
+        "v": 0.9204
+      },
+      {
+        "x": -5.7,
+        "y": 31.97,
+        "v": 0.8007
+      },
+      {
+        "x": -1.7,
+        "y": 31.97,
+        "v": 0.8007
+      },
+      {
+        "x": -3.7,
+        "y": 51.97,
+        "v": 0.7833
+      },
+      {
+        "x": -5.7,
+        "y": 29.97,
+        "v": 0.737
+      },
+      {
+        "x": -1.7,
+        "y": 29.97,
+        "v": 0.737
+      },
+      {
+        "x": -3.7,
+        "y": 33.97,
+        "v": 0.724
+      },
+      {
+        "x": -3.7,
+        "y": 49.97,
+        "v": 0.7146
+      },
+      {
+        "x": -1.7,
+        "y": 51.97,
+        "v": 0.6653
+      },
+      {
+        "x": -3.7,
+        "y": 53.97,
+        "v": 0.6587
+      },
+      {
+        "x": -5.7,
+        "y": 51.97,
+        "v": 0.6029
+      },
+      {
+        "x": -1.7,
+        "y": 49.97,
+        "v": 0.6026
+      },
+      {
+        "x": -1.7,
+        "y": 33.97,
+        "v": 0.5813
+      },
+      {
+        "x": -5.7,
+        "y": 33.97,
+        "v": 0.5797
+      },
+      {
+        "x": -3.7,
+        "y": 27.97,
+        "v": 0.5684
+      },
+      {
+        "x": -1.7,
+        "y": 53.97,
+        "v": 0.5579
+      },
+      {
+        "x": -5.7,
+        "y": 49.97,
+        "v": 0.5527
+      },
+      {
+        "x": -5.7,
+        "y": 53.97,
+        "v": 0.5079
+      },
+      {
+        "x": -3.7,
+        "y": 47.97,
+        "v": 0.4907
+      },
+      {
+        "x": -5.7,
+        "y": 19.97,
+        "v": 0.462
+      },
+      {
+        "x": -5.7,
+        "y": 27.97,
+        "v": 0.4551
+      },
+      {
+        "x": -1.7,
+        "y": 27.97,
+        "v": 0.4551
+      },
+      {
+        "x": -3.7,
+        "y": 55.97,
+        "v": 0.4152
+      },
+      {
+        "x": -7.7,
+        "y": 31.97,
+        "v": 0.4111
+      },
+      {
+        "x": 0.3,
+        "y": 31.97,
+        "v": 0.4111
+      },
+      {
+        "x": -1.7,
+        "y": 47.97,
+        "v": 0.4085
+      },
+      {
+        "x": -5.7,
+        "y": 47.97,
+        "v": 0.3829
+      },
+      {
+        "x": 0.3,
+        "y": 29.97,
+        "v": 0.3784
+      },
+      {
+        "x": -7.7,
+        "y": 29.97,
+        "v": 0.3784
+      },
+      {
+        "x": 0.3,
+        "y": 51.97,
+        "v": 0.372
+      },
+      {
+        "x": -7.7,
+        "y": 19.97,
+        "v": 0.37
+      },
+      {
+        "x": -5.7,
+        "y": 21.97,
+        "v": 0.37
+      },
+      {
+        "x": -3.7,
+        "y": 19.97,
+        "v": 0.37
+      },
+      {
+        "x": -5.7,
+        "y": 17.97,
+        "v": 0.37
+      },
+      {
+        "x": -1.7,
+        "y": 55.97,
+        "v": 0.3481
+      },
+      {
+        "x": -3.7,
+        "y": 35.97,
+        "v": 0.3465
+      },
+      {
+        "x": 0.3,
+        "y": 49.97,
+        "v": 0.3338
+      },
+      {
+        "x": -5.7,
+        "y": 55.97,
+        "v": 0.3225
+      },
+      {
+        "x": 0.3,
+        "y": 53.97,
+        "v": 0.3108
+      },
+      {
+        "x": 0.3,
+        "y": 33.97,
+        "v": 0.3022
+      },
+      {
+        "x": -7.7,
+        "y": 51.97,
+        "v": 0.3015
+      },
+      {
+        "x": -7.7,
+        "y": 33.97,
+        "v": 0.2977
+      },
+      {
+        "x": -3.7,
+        "y": 17.97,
+        "v": 0.2963
+      },
+      {
+        "x": -3.7,
+        "y": 21.97,
+        "v": 0.2963
+      },
+      {
+        "x": -7.7,
+        "y": 17.97,
+        "v": 0.2963
+      },
+      {
+        "x": -7.7,
+        "y": 21.97,
+        "v": 0.2963
+      },
+      {
+        "x": -3.7,
+        "y": 25.97,
+        "v": 0.2864
+      },
+      {
+        "x": -1.7,
+        "y": 35.97,
+        "v": 0.282
+      },
+      {
+        "x": -5.7,
+        "y": 35.97,
+        "v": 0.2774
+      },
+      {
+        "x": -7.7,
+        "y": 49.97,
+        "v": 0.2773
+      },
+      {
+        "x": 8.3,
+        "y": 15.97,
+        "v": 0.2558
+      },
+      {
+        "x": -7.7,
+        "y": 53.97,
+        "v": 0.2544
+      },
+      {
+        "x": -5.7,
+        "y": 25.97,
+        "v": 0.2517
+      },
+      {
+        "x": -3.7,
+        "y": 45.97,
+        "v": 0.2462
+      },
+      {
+        "x": 0.3,
+        "y": 27.97,
+        "v": 0.2337
+      },
+      {
+        "x": -7.7,
+        "y": 27.97,
+        "v": 0.2337
+      },
+      {
+        "x": 8.3,
+        "y": 17.97,
+        "v": 0.2296
+      },
+      {
+        "x": -5.7,
+        "y": 23.97,
+        "v": 0.2261
+      },
+      {
+        "x": 0.3,
+        "y": 47.97,
+        "v": 0.2223
+      },
+      {
+        "x": -1.7,
+        "y": 25.97,
+        "v": 0.2149
+      },
+      {
+        "x": 6.3,
+        "y": 15.97,
+        "v": 0.2145
+      },
+      {
+        "x": -1.7,
+        "y": 45.97,
+        "v": 0.2038
+      },
+      {
+        "x": 6.3,
+        "y": 17.97,
+        "v": 0.2027
+      },
+      {
+        "x": 10.3,
+        "y": 15.97,
+        "v": 0.1986
+      },
+      {
+        "x": -3.7,
+        "y": 23.97,
+        "v": 0.1972
+      },
+      {
+        "x": 8.3,
+        "y": 13.97,
+        "v": 0.1947
+      },
+      {
+        "x": -5.7,
+        "y": 45.97,
+        "v": 0.1939
+      },
+      {
+        "x": -7.7,
+        "y": 47.97,
+        "v": 0.1933
+      },
+      {
+        "x": 0.3,
+        "y": 55.97,
+        "v": 0.1912
+      },
+      {
+        "x": -1.7,
+        "y": 19.97,
+        "v": 0.19
+      },
+      {
+        "x": -5.7,
+        "y": 15.97,
+        "v": 0.19
+      },
+      {
+        "x": -9.7,
+        "y": 19.97,
+        "v": 0.19
+      },
+      {
+        "x": -3.7,
+        "y": 57.97,
+        "v": 0.1735
+      },
+      {
+        "x": 10.3,
+        "y": 17.97,
+        "v": 0.1718
+      },
+      {
+        "x": -7.7,
+        "y": 23.97,
+        "v": 0.1707
+      },
+      {
+        "x": -7.7,
+        "y": 55.97,
+        "v": 0.1623
+      },
+      {
+        "x": 6.3,
+        "y": 13.97,
+        "v": 0.1591
+      },
+      {
+        "x": 0.3,
+        "y": 35.97,
+        "v": 0.1564
+      },
+      {
+        "x": 10.3,
+        "y": 13.97,
+        "v": 0.1538
+      },
+      {
+        "x": -9.7,
+        "y": 17.97,
+        "v": 0.1521
+      },
+      {
+        "x": -3.7,
+        "y": 15.97,
+        "v": 0.1521
+      },
+      {
+        "x": -7.7,
+        "y": 15.97,
+        "v": 0.1521
+      },
+      {
+        "x": -1.7,
+        "y": 21.97,
+        "v": 0.1521
+      },
+      {
+        "x": -9.7,
+        "y": 21.97,
+        "v": 0.1521
+      },
+      {
+        "x": -1.7,
+        "y": 17.97,
+        "v": 0.1521
+      },
+      {
+        "x": 8.3,
+        "y": 19.97,
+        "v": 0.1488
+      },
+      {
+        "x": -7.7,
+        "y": 25.97,
+        "v": 0.1472
+      },
+      {
+        "x": -1.7,
+        "y": 57.97,
+        "v": 0.1441
+      },
+      {
+        "x": 6.3,
+        "y": 19.97,
+        "v": 0.1427
+      },
+      {
+        "x": -7.7,
+        "y": 35.97,
+        "v": 0.1424
+      },
+      {
+        "x": 2.3,
+        "y": 51.97,
+        "v": 0.1381
+      },
+      {
+        "x": -5.7,
+        "y": 57.97,
+        "v": 0.1357
+      },
+      {
+        "x": 2.3,
+        "y": 31.97,
+        "v": 0.1353
+      },
+      {
+        "x": -9.7,
+        "y": 31.97,
+        "v": 0.1353
+      },
+      {
+        "x": -9.7,
+        "y": 29.97,
+        "v": 0.1246
+      },
+      {
+        "x": 2.3,
+        "y": 29.97,
+        "v": 0.1246
+      },
+      {
+        "x": 2.3,
+        "y": 49.97,
+        "v": 0.1224
+      },
+      {
+        "x": 4.3,
+        "y": 17.97,
+        "v": 0.1192
+      },
+      {
+        "x": 4.3,
+        "y": 15.97,
+        "v": 0.1179
+      },
+      {
+        "x": 2.3,
+        "y": 53.97,
+        "v": 0.1148
+      },
+      {
+        "x": -1.7,
+        "y": 23.97,
+        "v": 0.1142
+      },
+      {
+        "x": 0.3,
+        "y": 45.97,
+        "v": 0.1126
+      },
+      {
+        "x": -3.7,
+        "y": 43.97,
+        "v": 0.1124
+      },
+      {
+        "x": 2.3,
+        "y": 33.97,
+        "v": 0.1069
+      },
+      {
+        "x": 0.3,
+        "y": 25.97,
+        "v": 0.1068
+      },
+      {
+        "x": -3.7,
+        "y": 37.97,
+        "v": 0.1057
+      },
+      {
+        "x": 10.3,
+        "y": 19.97,
+        "v": 0.1041
+      },
+      {
+        "x": 12.3,
+        "y": 15.97,
+        "v": 0.0999
+      },
+      {
+        "x": -7.7,
+        "y": 45.97,
+        "v": 0.0984
+      },
+      {
+        "x": -9.7,
+        "y": 33.97,
+        "v": 0.098
+      },
+      {
+        "x": -1.7,
+        "y": 43.97,
+        "v": 0.0946
+      },
+      {
+        "x": -9.7,
+        "y": 51.97,
+        "v": 0.0945
+      },
+      {
+        "x": -1.7,
+        "y": 37.97,
+        "v": 0.0935
+      },
+      {
+        "x": 4.3,
+        "y": 19.97,
+        "v": 0.0921
+      },
+      {
+        "x": -5.7,
+        "y": 43.97,
+        "v": 0.09
+      },
+      {
+        "x": -9.7,
+        "y": 49.97,
+        "v": 0.0875
+      },
+      {
+        "x": -5.7,
+        "y": 37.97,
+        "v": 0.0846
+      },
+      {
+        "x": 4.3,
+        "y": 13.97,
+        "v": 0.0842
+      },
+      {
+        "x": 12.3,
+        "y": 17.97,
+        "v": 0.0842
+      },
+      {
+        "x": -9.7,
+        "y": 23.97,
+        "v": 0.0842
+      },
+      {
+        "x": 4.3,
+        "y": 39.97,
+        "v": 0.0823
+      },
+      {
+        "x": -9.7,
+        "y": 53.97,
+        "v": 0.08
+      },
+      {
+        "x": 2.3,
+        "y": 47.97,
+        "v": 0.0796
+      },
+      {
+        "x": 12.3,
+        "y": 13.97,
+        "v": 0.0783
+      },
+      {
+        "x": 0.3,
+        "y": 57.97,
+        "v": 0.0781
+      },
+      {
+        "x": -1.7,
+        "y": 15.97,
+        "v": 0.0781
+      },
+      {
+        "x": -9.7,
+        "y": 15.97,
+        "v": 0.0781
+      },
+      {
+        "x": 6.3,
+        "y": 21.97,
+        "v": 0.0779
+      },
+      {
+        "x": 2.3,
+        "y": 27.97,
+        "v": 0.0769
+      },
+      {
+        "x": -9.7,
+        "y": 27.97,
+        "v": 0.0769
+      },
+      {
+        "x": 2.3,
+        "y": 35.97,
+        "v": 0.074
+      },
+      {
+        "x": 8.3,
+        "y": 21.97,
+        "v": 0.0738
+      },
+      {
+        "x": 0.3,
+        "y": 19.97,
+        "v": 0.0714
+      },
+      {
+        "x": 0.3,
+        "y": 37.97,
+        "v": 0.0705
+      },
+      {
+        "x": 2.3,
+        "y": 55.97,
+        "v": 0.0694
+      },
+      {
+        "x": 2.3,
+        "y": 39.97,
+        "v": 0.0686
+      },
+      {
+        "x": -7.7,
+        "y": 57.97,
+        "v": 0.0686
+      },
+      {
+        "x": 2.3,
+        "y": 37.97,
+        "v": 0.0671
+      },
+      {
+        "x": 6.3,
+        "y": 39.97,
+        "v": 0.0659
+      },
+      {
+        "x": 4.3,
+        "y": 41.97,
+        "v": 0.0659
+      },
+      {
+        "x": 4.3,
+        "y": 37.97,
+        "v": 0.0659
+      },
+      {
+        "x": -5.7,
+        "y": 13.97,
+        "v": 0.0625
+      },
+      {
+        "x": -11.7,
+        "y": 19.97,
+        "v": 0.0625
+      },
+      {
+        "x": -9.7,
+        "y": 47.97,
+        "v": 0.0617
+      },
+      {
+        "x": 0.3,
+        "y": 43.97,
+        "v": 0.0601
+      },
+      {
+        "x": 2.3,
+        "y": 41.97,
+        "v": 0.058
+      },
+      {
+        "x": -9.7,
+        "y": 25.97,
+        "v": 0.0577
+      },
+      {
+        "x": 0.3,
+        "y": 21.97,
+        "v": 0.0572
+      },
+      {
+        "x": 0.3,
+        "y": 17.97,
+        "v": 0.0572
+      },
+      {
+        "x": 4.3,
+        "y": 21.97,
+        "v": 0.0551
+      },
+      {
+        "x": -3.7,
+        "y": 59.97,
+        "v": 0.0534
+      },
+      {
+        "x": 6.3,
+        "y": 37.97,
+        "v": 0.0528
+      },
+      {
+        "x": 6.3,
+        "y": 41.97,
+        "v": 0.0528
+      },
+      {
+        "x": -9.7,
+        "y": 55.97,
+        "v": 0.0515
+      },
+      {
+        "x": -7.7,
+        "y": 13.97,
+        "v": 0.0501
+      },
+      {
+        "x": -11.7,
+        "y": 21.97,
+        "v": 0.0501
+      },
+      {
+        "x": -11.7,
+        "y": 17.97,
+        "v": 0.0501
+      },
+      {
+        "x": -3.7,
+        "y": 13.97,
+        "v": 0.0501
+      },
+      {
+        "x": 12.3,
+        "y": 19.97,
+        "v": 0.0485
+      },
+      {
+        "x": 0.3,
+        "y": 23.97,
+        "v": 0.0479
+      },
+      {
+        "x": 10.3,
+        "y": 21.97,
+        "v": 0.047
+      },
+      {
+        "x": 2.3,
+        "y": 17.97,
+        "v": 0.047
+      },
+      {
+        "x": -9.7,
+        "y": 35.97,
+        "v": 0.0469
+      },
+      {
+        "x": 2.3,
+        "y": 45.97,
+        "v": 0.0466
+      },
+      {
+        "x": -7.7,
+        "y": 43.97,
+        "v": 0.0462
+      },
+      {
+        "x": -7.7,
+        "y": 37.97,
+        "v": 0.0434
+      },
+      {
+        "x": 0.3,
+        "y": 41.97,
+        "v": 0.0428
+      },
+      {
+        "x": 2.3,
+        "y": 15.97,
+        "v": 0.0428
+      },
+      {
+        "x": -1.7,
+        "y": 59.97,
+        "v": 0.0427
+      },
+      {
+        "x": -5.7,
+        "y": 59.97,
+        "v": 0.0427
+      },
+      {
+        "x": 2.3,
+        "y": 43.97,
+        "v": 0.0423
+      },
+      {
+        "x": 0.3,
+        "y": 39.97,
+        "v": 0.0419
+      },
+      {
+        "x": 2.3,
+        "y": 19.97,
+        "v": 0.04
+      },
+      {
+        "x": -1.7,
+        "y": 41.97,
+        "v": 0.0395
+      },
+      {
+        "x": -3.7,
+        "y": 41.97,
+        "v": 0.0382
+      },
+      {
+        "x": 2.3,
+        "y": 25.97,
+        "v": 0.0356
+      },
+      {
+        "x": 4.3,
+        "y": 35.97,
+        "v": 0.0339
+      },
+      {
+        "x": 4.3,
+        "y": 43.97,
+        "v": 0.0339
+      },
+      {
+        "x": 8.3,
+        "y": 39.97,
+        "v": 0.0339
+      },
+      {
+        "x": -9.7,
+        "y": 45.97,
+        "v": 0.0318
+      },
+      {
+        "x": 14.3,
+        "y": 15.97,
+        "v": 0.0317
+      },
+      {
+        "x": -5.7,
+        "y": 41.97,
+        "v": 0.0306
+      },
+      {
+        "x": 0.3,
+        "y": 15.97,
+        "v": 0.0294
+      },
+      {
+        "x": 2.3,
+        "y": 13.97,
+        "v": 0.029
+      },
+      {
+        "x": 2.3,
+        "y": 57.97,
+        "v": 0.0278
+      },
+      {
+        "x": 8.3,
+        "y": 41.97,
+        "v": 0.0271
+      },
+      {
+        "x": 6.3,
+        "y": 43.97,
+        "v": 0.0271
+      },
+      {
+        "x": 8.3,
+        "y": 37.97,
+        "v": 0.0271
+      },
+      {
+        "x": 6.3,
+        "y": 35.97,
+        "v": 0.0271
+      },
+      {
+        "x": 6.3,
+        "y": 23.97,
+        "v": 0.027
+      },
+      {
+        "x": -1.7,
+        "y": 39.97,
+        "v": 0.0268
+      },
+      {
+        "x": 2.3,
+        "y": 21.97,
+        "v": 0.0259
+      },
+      {
+        "x": -9.7,
+        "y": 13.97,
+        "v": 0.0257
+      },
+      {
+        "x": -11.7,
+        "y": 15.97,
+        "v": 0.0257
+      },
+      {
+        "x": -1.7,
+        "y": 13.97,
+        "v": 0.0257
+      },
+      {
+        "x": -11.7,
+        "y": 23.97,
+        "v": 0.0257
+      },
+      {
+        "x": 14.3,
+        "y": 13.97,
+        "v": 0.0254
+      },
+      {
+        "x": 14.3,
+        "y": 17.97,
+        "v": 0.0254
+      },
+      {
+        "x": -9.7,
+        "y": 57.97,
+        "v": 0.0219
+      },
+      {
+        "x": 0.3,
+        "y": 59.97,
+        "v": 0.0219
+      },
+      {
+        "x": -7.7,
+        "y": 59.97,
+        "v": 0.0219
+      },
+      {
+        "x": 8.3,
+        "y": 23.97,
+        "v": 0.0216
+      },
+      {
+        "x": 4.3,
+        "y": 23.97,
+        "v": 0.0216
+      },
+      {
+        "x": 12.3,
+        "y": 21.97,
+        "v": 0.0201
+      }
+    ],
+    "hotspots": [
+      {
+        "rank": 1,
+        "x": -3.7,
+        "y": 31.97,
+        "score": 100.0,
+        "event_count": 5,
+        "label": ""
+      },
+      {
+        "rank": 2,
+        "x": -3.7,
+        "y": 51.97,
+        "score": 78.3,
+        "event_count": 5,
+        "label": ""
+      },
+      {
+        "rank": 3,
+        "x": -5.7,
+        "y": 19.97,
+        "score": 46.2,
+        "event_count": 2,
+        "label": ""
+      },
+      {
+        "rank": 4,
+        "x": 8.3,
+        "y": 15.97,
+        "score": 25.6,
+        "event_count": 2,
+        "label": ""
+      },
+      {
+        "rank": 5,
+        "x": -3.7,
+        "y": 43.97,
+        "score": 11.2,
+        "event_count": 3,
+        "label": ""
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "t": 0.0,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 0.8,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 1.7,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 2.5,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 3.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 4.2,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 5.0,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 5.8,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 6.7,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 7.5,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 8.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 9.2,
+      "count": 1,
+      "severe": 0
+    },
+    {
+      "t": 10.0,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 10.8,
+      "count": 1,
+      "severe": 0
+    },
+    {
+      "t": 11.7,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 12.5,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 13.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 14.2,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 15.0,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 15.8,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 16.7,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 17.5,
+      "count": 1,
+      "severe": 1
+    },
+    {
+      "t": 18.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 19.2,
+      "count": 1,
+      "severe": 1
+    },
+    {
+      "t": 20.0,
+      "count": 2,
+      "severe": 2
+    },
+    {
+      "t": 20.8,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 21.7,
+      "count": 1,
+      "severe": 1
+    },
+    {
+      "t": 22.5,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 23.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 24.2,
+      "count": 2,
+      "severe": 1
+    },
+    {
+      "t": 25.0,
+      "count": 1,
+      "severe": 1
+    },
+    {
+      "t": 25.8,
+      "count": 1,
+      "severe": 1
+    },
+    {
+      "t": 26.7,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 27.5,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 28.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 29.2,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 30.0,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 30.8,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 31.7,
+      "count": 2,
+      "severe": 1
+    },
+    {
+      "t": 32.5,
+      "count": 1,
+      "severe": 1
+    },
+    {
+      "t": 33.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 34.2,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 35.0,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 35.8,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 36.7,
+      "count": 2,
+      "severe": 2
+    },
+    {
+      "t": 37.5,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 38.3,
+      "count": 0,
+      "severe": 0
+    },
+    {
+      "t": 39.2,
+      "count": 0,
+      "severe": 0
+    }
+  ]
+}

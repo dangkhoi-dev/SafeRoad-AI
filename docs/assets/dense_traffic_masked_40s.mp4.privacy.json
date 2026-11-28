@@ -1,0 +1,33 @@
+{
+  "kind": "synthetic",
+  "anonymized": false,
+  "synthetic": true,
+  "source": "simulator",
+  "created": "2026-11-28T14:38:51",
+  "sha256": "40a858009607cdb22347e69e2ba8ef017d53c09dbd5f50d4b71455ff4f9817a1",
+  "mode": "failsafe",
+  "method": "pixelate",
+  "fallback": "frame",
+  "hold_frames": 15,
+  "secondary": "none",
+  "stats": {
+    "frames": 1200,
+    "faces_blurred": 20128,
+    "plates_blurred": 14036,
+    "held_regions": 32049,
+    "motion_regions": 738,
+    "zone_regions": 0,
+    "secondary_regions": 0,
+    "detector_errors": 0,
+    "dropout_events": 0,
+    "fallback_frames": 25,
+    "dropped_frames": 0,
+    "fallback_reasons": {
+      "motion_warmup": 25
+    },
+    "mean_blurred_area": 0.1214,
+    "note": "Overlay canh mo phong 40s xe day + nguoi di bo; mat va bien so deu GIA, da che bang v2.3; nen lai H.264 CRF26"
+  },
+  "key_id": "1445fb61b2c261a3",
+  "sig": "85f5d74b8424f173356029d0e729176a82de55866456b941fcbd4d3a07bcd6d7487124aac2adca9e62dc09d26f0b39f6e40b650fa65d46fc5e328855226e0901"
+}
