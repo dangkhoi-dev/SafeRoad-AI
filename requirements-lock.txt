@@ -1,0 +1,25 @@
+# Môi trường ĐÃ KIỂM CHỨNG cho bản v2.2 (28/11/2026): 236 test qua, tái hiện đúng
+# evaluation.json mô phỏng (P 49/92, R 49/64, F1 0,6282). Linux x86_64, Python 3.12.3, CPU.
+#   python -m venv .venv && .venv/bin/pip install -r requirements-lock.txt && pip install -e . --no-deps
+# Windows: cùng lệnh, đường dẫn .venv\Scripts\pip. Muốn bản torch CPU nhẹ hơn:
+#   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+# Môi trường của lần chạy GỐC (ghi trong data/outputs/evaluation.json, mục reproducibility):
+#   Python 3.13.18, numpy 2.5.3, opencv 5.0.0, scikit-learn 1.9.1 - KHÔNG ghi torch/ultralytics.
+#   Từ v2.2, reproducibility.environment ghi thêm torch, ultralytics, scipy và mã băm mã nguồn.
+numpy==2.5.5
+opencv-python==5.1.0.95
+ultralytics==8.4.220
+torch==2.15.0
+torchvision==0.29.2
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn[standard]==0.54.0
+pyyaml==6.0.4
+jinja2==3.1.6
+python-multipart==0.0.34
+cryptography==50.0.1
+httpx==0.29.0
+pytest==9.2.0

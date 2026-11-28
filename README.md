@@ -46,6 +46,13 @@ Phản hồi ba yêu cầu của hội đồng - chi tiết và minh chứng tro
 
 ---
 
+## Bản v2.2 - độ tin cậy của đánh giá (28/11/2026)
+
+Sửa bộ chấm điểm (F1 tập rỗng = "không xác định", thời lượng 0/âm, nhãn TTC vô cực, kappa ba
+trạng thái, ba trạng thái rà bỏ sót), kiểm tra cổng cùng làn trên tình huống có đáp án, đo tốc độ
+đầu-cuối, chặn đầu vào hỏng và công cụ đánh giá mù trên camera độc lập. Chi tiết, bảng truy
+nguyên số liệu và bảng bàn giao: [`docs/BAO_CAO_v2.2_DANH_GIA.md`](docs/BAO_CAO_v2.2_DANH_GIA.md).
+
 ## Kết quả đo được
 
 Toàn bộ số dưới đây do `scripts/build_readme_tables.py` ghi từ `data/outputs/*.json`;
@@ -114,15 +121,15 @@ Phần lớn cảnh báo ở bước A-D là sai số hình học (xe đỗ ở 
 
 **Chạy đầu-cuối trên đoạn chưa từng dùng** (đại lộ 300-741 s, không nhãn, detector tinh chỉnh, 14,9 FPS). Bản trước cổng cùng làn phát 11 cảnh báo (89,7/giờ), danh sách để người rà soát ở `data/outputs/review_candidates_street_heldout.csv`; bản hiện tại phát 2 cảnh báo trong 442 s (16,3/giờ).
 
-**Cảnh báo so với nhãn xung đột do người rà soát** (`scripts/score_reviews.py`; nhãn gán trên bản trước cổng cùng làn). Kappa "-" khi cả hai người chỉ dùng một nhãn (không xác định), khi đó đọc cột trùng nhãn; bỏ sót/giờ "-" là tập chưa được xem lại toàn bộ video:
+**Cảnh báo so với nhãn xung đột do người rà soát** (`scripts/score_reviews.py`; nhãn gán trên bản trước cổng cùng làn). Kappa "không xác định" khi cả hai người chỉ dùng một nhãn - KHÔNG phải trạng thái đạt ngưỡng κ ≥ 0,6. Recall toàn video và bỏ sót/giờ chỉ có khi tập đã được rà toàn video:
 
-| Tập | Ứng viên | Trùng nhãn | Kappa (5 lớp / có-không) | P | R | Báo nhầm/giờ | Bỏ sót/giờ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| real | 1 | 100% | - / - | 0,000 (0/1) | - (0/0) | 44,2 | - |
-| street | 2 | 100% | - / - | - (0/0) | - (0/0) | 0,0 | - |
-| street_finetuned_test | 3 | 100% | - / - | 0,000 (0/2) | - (0/0) | 89,7 | - |
-| street_heldout | 11 | 100% | - / - | 0,000 (0/11) | - (0/0) | 89,7 | 0,0 |
-| street_pretrained_test | 1 | 100% | - / - | - (0/0) | - (0/0) | 0,0 | - |
+| Tập | Ứng viên | Kappa (5 lớp / có-không) | P | R toàn video | Rà bỏ sót | Báo nhầm/giờ | Bỏ sót/giờ |
+|---|---:|---|---:|---:|---|---:|---:|
+| real | 1 | không xác định (đồng thuận thô 1/1) | 0,000 (0/1) | chưa tính | chưa rà toàn video | 44,2 | - |
+| street | 2 | không xác định (đồng thuận thô 2/2) | - (0/0) | chưa tính | chưa rà toàn video | 0,0 | - |
+| street_finetuned_test | 3 | không xác định (đồng thuận thô 3/3) | 0,000 (0/2) | chưa tính | chưa rà toàn video | 89,7 | - |
+| street_heldout | 11 | không xác định (đồng thuận thô 11/11) | 0,000 (0/11) | chưa đo được (0 sự kiện thật) | đã rà, 0 ca | 89,7 | 0,0 |
+| street_pretrained_test | 1 | không xác định (đồng thuận thô 1/1) | - (0/0) | chưa tính | chưa rà toàn video | 0,0 | - |
 
 Trên 441 s chưa từng dùng, cả 11 cảnh báo của bản trước cổng đều được người rà soát đánh giá là giao thông bình thường (89,7 báo nhầm/giờ); hai người xem lại toàn bộ video và không thấy xung đột thật nào, nên chưa đo được Recall.
 
@@ -287,8 +294,35 @@ thống nhất lại cách hiểu protocol rồi gán lại ([`docs/protocol_nea
 | `saferoad evaluate-real` | Detection → tracking → cảnh báo trên cùng video thật |
 | `saferoad review-score` | Kappa + Precision/Recall + báo nhầm/giờ theo nhãn người |
 | `saferoad serve` | Dashboard (`--demo` để bật chạy thử video) |
-| `saferoad anonymize` | Ẩn danh video (làm mờ mặt, biển số) |
+| `saferoad anonymize` | Ẩn danh video fail-safe (`--secondary haar --audit` cho video thật) |
+| `saferoad purge` | Xoá dữ liệu quá hạn theo `configs/retention.yaml` (`--dry-run` xem trước) |
+| `saferoad access` | Cấp/thu hồi token xem dashboard theo vai trò (viewer/reviewer/admin) |
 | `saferoad train-behavior` | Huấn luyện bộ phân loại hành vi |
+
+---
+
+## Quyền riêng tư (v2.2)
+
+Làm mờ dựa trên detector có thể bỏ sót biển số/khuôn mặt khi detector hụt. Bản v2.1 bịt
+lỗ hổng đó nhưng che quá tay (trung bình 50% khung, che kín cả camera 68–72 frame mỗi
+20 giây). Bản v2.2 che theo tầng: chỉ che dải biển số và vùng đầu; khi mất dấu thì che
+tiếp ở vị trí dự đoán; chống rung bbox; lớp trừ nền bắt vật detector bỏ sót; chỉ che kín
+cả khung khi không còn lớp nào tin được. Rò rỉ được đo trên ảnh đầu ra thay vì tin hàm
+làm mờ. Trên cảnh mô phỏng, 3 seed, detector hụt kiểu thực tế:
+
+* vùng bị lộ: v2.0 39,7–49,6% → v2.1 0,19–0,44% → **v2.2 0 / 26 509**;
+* diện tích che: v2.1 khoảng 50% → **v2.2 6,2–6,5%**;
+* frame che kín: v2.1 68–72 → **v2.2 8** (chỉ lúc ánh sáng đổi đột ngột).
+
+Chưa đo trên video thật.
+
+| Tài liệu | Nội dung |
+|---|---|
+| [`docs/privacy/KIEM_THU_LAM_MO.md`](docs/privacy/KIEM_THU_LAM_MO.md) | Các ca làm mờ thất bại, cách bịt, kết quả đo, rủi ro còn lại |
+| [`docs/privacy/CHINH_SACH_LUU_XOA.md`](docs/privacy/CHINH_SACH_LUU_XOA.md) | Thời hạn lưu từng loại dữ liệu, tự xoá, nhật ký xoá |
+| [`docs/privacy/KIEM_SOAT_TRUY_CAP.md`](docs/privacy/KIEM_SOAT_TRUY_CAP.md) | Vai trò, quyền, token băm, chỉ phát video có dấu ẩn danh |
+| [`docs/privacy/CAM_KET_KHONG_XU_PHAT.md`](docs/privacy/CAM_KET_KHONG_XU_PHAT.md) | Không OCR biển số, không nhận dạng mặt, không tra cứu cá nhân |
+| `docs/assets/privacy_demo.mp4`, `privacy_demo_compare.mp4` | Video minh hoạ đã che (v2.2); so sánh ba cột v2.0, v2.1, v2.2 |
 
 ---
 

@@ -129,6 +129,39 @@ def ratio(num: int, den: int) -> dict[str, Any]:
     return {"value": round(num / den, 4) if den else None, "num": num, "den": den}
 
 
+def f1_score(tp: int, fp: int, fn: int) -> float | None:
+    """F1 = 2TP / (2TP + FP + FN), tính thẳng từ số đếm.
+
+    Trả ``None`` khi TP = FP = FN = 0 (tập rỗng: không có nhãn chuẩn lẫn cảnh
+    báo nào, F1 không xác định). Ca chỉ có FP hoặc chỉ có FN vẫn cho 0, đúng định
+    nghĩa. Bản cũ tính qua P và R rồi thay ``None`` bằng 0 nên tập rỗng thành
+    F1 = 0 - đọc như "hệ thống sai hoàn toàn" trong khi thực ra chưa có gì để chấm.
+    """
+    den = 2 * tp + fp + fn
+    return round(2 * tp / den, 4) if den else None
+
+
+def validate_duration(duration_s: Any) -> float:
+    """Kiểm tra thời lượng video (giây) trước khi tính tỉ lệ theo giờ.
+
+    Hợp đồng dữ liệu: thời lượng phải là số hữu hạn, không âm. Âm, NaN, vô cực
+    hoặc không phải số => ``ValueError`` (lỗi đầu vào, không âm thầm sinh tỉ lệ
+    âm hay NaN). Bằng 0 là hợp lệ nhưng mọi tỉ lệ /giờ sẽ là ``None``.
+    """
+    if isinstance(duration_s, bool) or not isinstance(duration_s, (int, float)):
+        raise ValueError(f"Thời lượng video không hợp lệ: {duration_s!r} (cần số giây)")
+    d = float(duration_s)
+    if not math.isfinite(d) or d < 0:
+        raise ValueError(f"Thời lượng video không hợp lệ: {duration_s!r} (cần số hữu hạn, ≥ 0)")
+    return d
+
+
+def per_hour(count: int, duration_s: float) -> float | None:
+    """Số lần mỗi giờ; ``None`` khi thời lượng bằng 0 (không chia cho 0, không NaN)."""
+    d = validate_duration(duration_s)
+    return round(count / (d / 3600.0), 1) if d > 0 else None
+
+
 def _err_stats(errs: list[float], signed: list[float]) -> dict[str, Any] | None:
     if not errs:
         return None
@@ -201,19 +234,48 @@ def by_kind(detail: ScoreDetail, ground_truth: list[GroundTruthConflict]) -> dic
     return out
 
 
+TTC_BANDS: tuple[tuple[str, float, float], ...] = (
+    ("Rất nghiêm trọng (TTC < 1,0 s)", 0.0, 1.0),
+    ("Nghiêm trọng (1,0-1,5 s)", 1.0, 1.5),
+    ("Trung bình (1,5-2,5 s)", 1.5, 2.5),
+    ("Nhẹ (2,5-3,0 s)", 2.5, 3.0),
+    # Hệ thống và simulator biểu diễn "không dự đoán va chạm" bằng TTC = +inf
+    # (conflict.geometry.NO_COLLISION). Dải cuối vì vậy là nửa khoảng ĐÓNG
+    # [3,0; +inf]: bản cũ dùng điều kiện ``< inf`` nên mọi nhãn chỉ thoả PET với
+    # TTC = inf rơi ra ngoài tất cả các dải mà không được ghi lại ở đâu.
+    ("Chỉ thoả PET (TTC ≥ 3,0 s hoặc không dự đoán va chạm)", 3.0, math.inf),
+)
+
+
+def ttc_band_of(ttc: Any) -> int | None:
+    """Chỉ số dải TTC của một giá trị; ``None`` nếu TTC không hợp lệ (None/NaN/âm)."""
+    if ttc is None or isinstance(ttc, bool):
+        return None
+    try:
+        v = float(ttc)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(v) or v < 0:
+        return None
+    for i, (_label, lo, hi) in enumerate(TTC_BANDS):
+        if lo <= v < hi or (math.isinf(hi) and v >= lo):
+            return i
+    return None
+
+
 def ttc_bands(detail: ScoreDetail, ground_truth: list[GroundTruthConflict]) -> list[dict[str, Any]]:
-    """Recall theo dải TTC, CHỈ trên nhãn near-miss (va chạm báo riêng)."""
-    bands = (
-        ("Rất nghiêm trọng (TTC < 1,0 s)", 0.0, 1.0),
-        ("Nghiêm trọng (1,0-1,5 s)", 1.0, 1.5),
-        ("Trung bình (1,5-2,5 s)", 1.5, 2.5),
-        ("Nhẹ (2,5-3,0 s)", 2.5, 3.0),
-        ("Chỉ thoả PET (TTC ≥ 3,0 s)", 3.0, math.inf),
-    )
+    """Recall theo dải TTC, CHỈ trên nhãn near-miss (va chạm báo riêng).
+
+    Mỗi nhãn near-miss được đếm vào ĐÚNG MỘT dải. Nhãn có TTC không hợp lệ
+    (None, NaN, âm) không bị bỏ lặng lẽ: chúng nằm ở một dòng riêng "không xếp
+    được dải" kèm lý do, để tổng mẫu số các dòng luôn bằng số nhãn near-miss.
+    """
     matched = {id(g): ev for ev, g, _dt in detail.matched}
+    near = [g for g in ground_truth if g.kind == "near_miss"]
+    band_idx = {id(g): ttc_band_of(g.ttc) for g in near}
     rows = []
-    for label, lo, hi in bands:
-        sub = [g for g in ground_truth if g.kind == "near_miss" and lo <= g.ttc < hi]
+    for bi, (label, _lo, _hi) in enumerate(TTC_BANDS):
+        sub = [g for g in near if band_idx[id(g)] == bi]
         hit = [g for g in sub if id(g) in matched]
         errs = [abs(matched[id(g)].ttc - g.ttc) for g in hit
                 if matched[id(g)].ttc is not None and math.isfinite(g.ttc)]
@@ -221,6 +283,15 @@ def ttc_bands(detail: ScoreDetail, ground_truth: list[GroundTruthConflict]) -> l
             "band": label,
             "recall": ratio(len(hit), len(sub)),
             "ttc_mae": round(float(np.mean(errs)), 3) if errs else None,
+        })
+    bad = [g for g in near if band_idx[id(g)] is None]
+    if bad:
+        rows.append({
+            "band": "Không xếp được dải (TTC thiếu/NaN/âm)",
+            "recall": ratio(sum(1 for g in bad if id(g) in matched), len(bad)),
+            "ttc_mae": None,
+            "excluded_reason": "nhãn near-miss có TTC không hợp lệ: "
+                               + ", ".join(sorted({repr(g.ttc) for g in bad})),
         })
     return rows
 
@@ -236,7 +307,8 @@ def reconciliation(
     opened = int(funnel.get("episodes_opened", 0))
     rejected = {k: int(v) for k, v in funnel.items() if k.startswith("rejected_")}
     merged = int(funnel.get("merged_into_previous", 0))
-    hours = duration_s / 3600.0 if duration_s else float("nan")
+    duration_s = validate_duration(duration_s)
+    hours = duration_s / 3600.0
     rows = {
         "episodes_opened": opened,
         **rejected,
@@ -261,29 +333,30 @@ def reconciliation(
         "scored = TP + FP": detail.n_scored == detail.tp + detail.fp,
         "gt = TP + FN": detail.n_gt == detail.tp + detail.fn,
     }
-    per_hour = {
-        "false_alarms_per_hour": round(detail.fp / hours, 1) if hours == hours else None,
-        "misses_per_hour": round(detail.fn / hours, 1) if hours == hours else None,
-        "alerts_per_hour": round(n_exported / hours, 1) if hours == hours else None,
+    rates = {
+        "false_alarms_per_hour": per_hour(detail.fp, duration_s),
+        "misses_per_hour": per_hour(detail.fn, duration_s),
+        "alerts_per_hour": per_hour(n_exported, duration_s),
         "hours": round(hours, 4),
     }
     return {"rows": rows, "checks": checks, "all_checks_pass": all(checks.values()),
-            "per_hour": per_hour}
+            "per_hour": rates}
 
 
 def summary_metrics(detail: ScoreDetail) -> dict[str, Any]:
     """Precision/Recall/F1 kèm tử số, mẫu số."""
     p = ratio(detail.tp, detail.tp + detail.fp)
     r = ratio(detail.tp, detail.tp + detail.fn)
-    pv, rv = p["value"] or 0.0, r["value"] or 0.0
-    f1 = 2 * pv * rv / (pv + rv) if (pv + rv) else 0.0
+    f1 = f1_score(detail.tp, detail.fp, detail.fn)
     ttc_err = [abs(ev.ttc - g.ttc) for ev, g, _dt in detail.matched
                if ev.ttc is not None and math.isfinite(g.ttc)]
     type_ok = sum(1 for ev, g, _dt in detail.matched if ev.conflict_type == g.conflict_type)
     return {
         "precision": p,
         "recall": r,
-        "f1": round(f1, 4),
+        # None = không xác định (TP = FP = FN = 0); giao diện in "không xác định".
+        "f1": f1,
+        "f1_counts": {"tp": detail.tp, "fp": detail.fp, "fn": detail.fn},
         "ttc_mae": round(float(np.mean(ttc_err)), 4) if ttc_err else None,
         "ttc_mae_n": len(ttc_err),
         "time_mae": round(float(np.mean([dt for *_x, dt in detail.matched])), 4)

@@ -1,0 +1,31 @@
+# Chính sách lưu/xoá dữ liệu SafeRoad AI - xem docs/privacy/CHINH_SACH_LUU_XOA.md
+# Chạy: saferoad purge --dry-run   (xem trước)   |   saferoad purge   (xoá thật)
+# Nên đặt lịch chạy hằng ngày (cron / Task Scheduler).
+root: .
+rules:
+  - name: raw_upload
+    description: Video gốc tải lên bản demo + overlay trung gian (bình thường đã bị xoá ngay sau xử lý)
+    patterns: ["data/jobs/incoming/*", "data/jobs/*/upload.*", "data/jobs/*/overlay_raw.mp4"]
+    max_age_hours: 1
+  - name: job_outputs
+    description: Kết quả chạy thử trên bản demo (video đã che + results.json)
+    patterns: ["data/jobs/*"]
+    max_age_hours: 24
+  - name: raw_capture
+    description: Video tự quay CHƯA che - chỉ được nằm trên máy nghiên cứu, phải ẩn danh rồi xoá bản gốc
+    patterns: ["data/raw/capture/**/*.mp4", "data/raw/capture/**/*.mov", "data/raw/capture/**/*.avi"]
+    max_age_hours: 168          # 7 ngày
+  - name: anonymized_video
+    description: Video đã che dùng để minh hoạ/rà soát
+    patterns: ["data/outputs/**/overlay*.mp4", "data/outputs/**/*_anon*.mp4", "data/outputs/**/*.privacy.json"]
+    max_age_hours: 720          # 30 ngày
+  - name: access_logs
+    description: Nhật ký truy cập/xoá cũ (giữ 180 ngày để truy vết)
+    patterns: ["data/outputs/archive_logs/*.jsonl"]
+    max_age_hours: 4320
+exempt:
+  - data/raw/README.md
+  - docs/assets/privacy_demo.mp4      # video minh hoạ mô phỏng, không có người thật
+db_max_age_days: 365            # sự kiện TTC/PET (không có ảnh) giữ 1 năm
+db_paths: ["data/outputs/saferoad.db"]
+audit_log: data/outputs/privacy_audit.jsonl

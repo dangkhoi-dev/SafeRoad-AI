@@ -82,9 +82,9 @@ privacy:
   blur_faces: true
   blur_plates: true
   blur_kernel: 31
-  face_ratio: 0.28
+  face_ratio: 0.22
   plate_band:
-  - 0.55
-  - 0.95
+  - 0.45
+  - 0.98
 db_path: data/outputs/saferoad.db
 output_dir: data/outputs

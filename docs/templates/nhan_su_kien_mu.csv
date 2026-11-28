@@ -1,0 +1,3 @@
+event_id,t_peak_s,t_start_s,t_end_s,px_x,px_y,vehicle_a,vehicle_b,event_type,reason,reviewer,watched_full_range,note
+L001,12.4,11.8,13.0,812,655,motorcycle,car,near_miss,"xe máy tạt đầu, ô tô phanh gấp",ten_nguoi_1,yes,
+,,,,,,,,,,ten_nguoi_1,yes,"Dòng chỉ có reviewer + watched_full_range = yes và không có t_peak_s: đã xem hết đoạn video, không thấy thêm sự kiện"

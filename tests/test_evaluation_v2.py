@@ -138,7 +138,9 @@ class TestReview:
                     w.writerow([cid, "normal"])
         rep = score_reviewed(cands, [tmp_path / "a.csv", tmp_path / "b.csv"], 1800.0, 1)
         assert rep["kappa_5class"] is None and rep["raw_agreement"] == 1.0
-        assert rep["kappa_ok"] is True
+        # v2.2: kappa không xác định là trạng thái riêng, KHÔNG phải "đạt" (góp ý mục 2).
+        assert rep["kappa_ok"] is None and rep["kappa_status"] == "undefined"
+        assert rep["agreement_text"] == "đồng thuận thô 3/3, kappa không xác định"
         assert rep["precision"]["num"] == 0 and rep["precision"]["den"] == 2
         assert rep["false_alarms_per_hour"] == 4.0
         assert rep["recall"] == {"value": 0.0, "num": 0, "den": 1}
@@ -159,11 +161,15 @@ class TestReview:
                 w.writerow(["candidate_id", "label"])
                 for k, v in labs.items():
                     w.writerow([k, v])
-        rep = score_reviewed(cands, [tmp_path / "a.csv", tmp_path / "b.csv"], 3600.0)
-        assert rep["kappa_5class"] == 1.0
+        # v2.2: chỉ có recall toàn video khi đã rà toàn video (extra_missed là số, kể cả 0).
+        rep = score_reviewed(cands, [tmp_path / "a.csv", tmp_path / "b.csv"], 3600.0, 0)
+        assert rep["kappa_5class"] == 1.0 and rep["kappa_status"] == "pass"
         assert rep["precision"] == {"value": round(2 / 3, 4), "num": 2, "den": 3}
         assert rep["recall"] == {"value": round(2 / 3, 4), "num": 2, "den": 3}
         assert rep["false_alarms_per_hour"] == 1.0
+        rep = score_reviewed(cands, [tmp_path / "a.csv", tmp_path / "b.csv"], 3600.0)
+        assert rep["recall"] is None and rep["miss_review"]["status"] == "not_reviewed"
+        assert rep["recall_within_candidates"] == {"value": round(2 / 3, 4), "num": 2, "den": 3}
 
 
 class TestSimulatorScenario:

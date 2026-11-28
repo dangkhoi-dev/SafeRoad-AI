@@ -6,7 +6,9 @@ Các lệnh chính::
     saferoad run        # chạy pipeline trên một video
     saferoad evaluate   # chấm điểm + bảng ablation trên tập synthetic
     saferoad serve      # bật dashboard
-    saferoad anonymize  # ẩn danh một video (làm mờ mặt, biển số)
+    saferoad anonymize  # ẩn danh một video (làm mờ mặt, biển số), fail-safe
+    saferoad purge      # xoá dữ liệu quá hạn theo configs/retention.yaml
+    saferoad access     # cấp/thu hồi token xem dashboard theo vai trò
     saferoad train-behavior  # huấn luyện bộ phân loại hành vi
     saferoad prepare-real    # dựng video + nhãn từ dataset thật (MVTI)
     saferoad evaluate-real   # chấm mAP/IDF1 trên dữ liệu thật
@@ -78,6 +80,13 @@ def cmd_simulate(args: argparse.Namespace) -> int:
         vehicles, args.duration, video_path, fps=args.fps,
         frame_w=args.width, frame_h=args.height, progress=True,
     )
+    # Dấu "mô phỏng" có chữ ký do chính trình mô phỏng ghi lúc dựng cảnh: overlay
+    # chạy trên video này mới được coi là mô phỏng (F8 - không dựa vào loại detector).
+    from .config import PrivacyConfig
+    from .privacy.anonymize import write_marker
+    write_marker(video_path, PrivacyConfig(enabled=False), synthetic=True,
+                 stats={"note": "cảnh do saferoad generate dựng, không có người thật",
+                        "seed": args.seed})
 
     # Lưu toàn bộ dữ liệu chuẩn để bước evaluate dùng lại mà không phải mô phỏng lại.
     bundle_path = out_dir / "synthetic_groundtruth.pkl"
@@ -150,6 +159,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         cfg.video.write_overlay = False
     if args.anonymize:
         cfg.privacy.enabled = True
+    if getattr(args, "no_lane_gate", False):
+        cfg.conflict.same_lane_gate = False
     if args.output:
         cfg.output_dir = args.output
         cfg.video.overlay_path = str(Path(args.output) / "overlay.mp4")
@@ -170,18 +181,19 @@ def cmd_run(args: argparse.Namespace) -> int:
                 miss_rate=dc.replay_miss_rate if args.miss_rate is None else args.miss_rate,
                 seed=dc.replay_seed,
             )
-            pipe = Pipeline(cfg, detector=detector)
+            pipe = Pipeline(cfg, detector=detector, write_db=not getattr(args, "no_db", False))
         else:
-            pipe = Pipeline(cfg)
+            pipe = Pipeline(cfg, write_db=not getattr(args, "no_db", False))
     else:
-        pipe = Pipeline(cfg)
+        pipe = Pipeline(cfg, write_db=not getattr(args, "no_db", False))
 
     print(f"Đang xử lý: {cfg.video.source}")
     result = pipe.run()
 
     out_dir = Path(cfg.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    Pipeline.export_json(result, out_dir / "results.json", cfg)
+    Pipeline.export_json(result, out_dir / "results.json", cfg,
+                         trace_s=getattr(args, "trace_events", 0.0) or 0.0)
     if args.review_csv:
         from .evaluation.real_conflicts import export_system_candidates
 
@@ -352,19 +364,133 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 # --------------------------------------------------------------------------- #
 def cmd_anonymize(args: argparse.Namespace) -> int:
-    """Ẩn danh video: làm mờ khuôn mặt và biển số."""
-    from .detection.detector import build_detector
-    from .privacy.anonymize import anonymize_video
+    """Ẩn danh video fail-safe: che mặt, biển số; detector hụt vẫn che."""
+    from .privacy.anonymize import HaarSecondary, anonymize_video
 
     cfg = Config.load(args.config) if args.config else Config()
     cfg.privacy.enabled = True
+    if args.secondary:
+        cfg.privacy.secondary = args.secondary
+    # Lớp được yêu cầu mà không chạy được thì DỪNG trước khi xử lý (fail-closed), không
+    # âm thầm chạy thiếu lớp rồi in "0 nghi vấn".
+    if args.audit or cfg.privacy.secondary == "haar":
+        haar = HaarSecondary()
+        if not haar.available:
+            what = "--audit" if args.audit else "secondary: haar"
+            print(f"✗ Không chạy được {what}: {haar.reason}.\n"
+                  "  Cài 'opencv-python<5' hoặc 'opencv-contrib-python', hoặc bỏ tuỳ chọn này "
+                  "và rà tay toàn bộ video đầu ra.", file=sys.stderr)
+            return 3
+    from .detection.detector import build_detector
+    if args.fallback:
+        cfg.privacy.fallback = args.fallback
+    if args.far_field:
+        cfg.privacy.far_field_y = args.far_field
+    # Ẩn danh cần bắt cả đối tượng mờ/nhỏ: hạ ngưỡng tin cậy (che dư an toàn hơn che thiếu).
+    cfg.detection.conf = min(cfg.detection.conf, args.conf)
     detector = build_detector(cfg.detection)
     stats = anonymize_video(args.source, args.out, detector, cfg.privacy)
     print(
         f"✓ Đã ẩn danh {stats['frames']} frame → {args.out}\n"
-        f"  Vùng khuôn mặt làm mờ: {stats['faces_blurred']}\n"
-        f"  Vùng biển số làm mờ  : {stats['plates_blurred']}"
+        f"  Vùng khuôn mặt che    : {stats['faces_blurred']}\n"
+        f"  Vùng biển số che      : {stats['plates_blurred']}\n"
+        f"  Vùng che do bám vết   : {stats['held_regions']}  (detector hụt)\n"
+        f"  Frame che toàn khung  : {stats['fallback_frames']}  {stats['fallback_reasons']}"
     )
+    if args.audit:
+        from .privacy.verify import audit_video_unlabeled
+        rep = audit_video_unlabeled(args.out)
+        if not rep["available"]:
+            print("✗ Kiểm toán Haar: " + rep["note"], file=sys.stderr)
+            return 3
+        print(f"  Kiểm toán Haar: {rep['suspect_regions']} vùng nghi còn lộ / "
+              f"{rep['frames_checked']} frame kiểm - cần người xem lại các cờ.")
+    return 0
+
+
+def cmd_purge(args: argparse.Namespace) -> int:
+    """Xoá dữ liệu quá hạn theo chính sách lưu trữ."""
+    from .storage.retention import RetentionPolicy, purge
+
+    pol = Path(args.policy)
+    policy = RetentionPolicy.load(pol) if pol.exists() else RetentionPolicy.default()
+    rep = purge(policy, dry_run=args.dry_run)
+    verb = "Sẽ xoá" if args.dry_run else "Đã xoá"
+    for e in rep["deleted"]:
+        print(f"  {verb} [{e['rule']}] {e['path']} ({e['age_hours']} giờ)")
+    for p in rep["skipped_unsafe"]:
+        print(f"  Bỏ qua (symlink/ngoài thư mục gốc): {p}")
+    print(f"✓ {verb} {len(rep['deleted'])} mục; phiên DB xoá: {rep['db_sessions_deleted']}")
+    return 0
+
+
+def cmd_access(args: argparse.Namespace) -> int:
+    """Quản lý người dùng dashboard (token chỉ lưu dạng băm)."""
+    import json as _json
+
+    from .dashboard.access import add_user, revoke_user
+
+    if args.action == "add":
+        token = add_user(args.file, args.user, args.role)
+        print(f"✓ Đã cấp vai trò '{args.role}' cho {args.user}.\n"
+              f"  Token (chỉ hiện MỘT lần, gửi riêng cho người dùng):\n  {token}")
+    elif args.action == "revoke":
+        print("✓ Đã thu hồi" if revoke_user(args.file, args.user) else "Không có người dùng này")
+    else:
+        p = Path(args.file)
+        users = _json.loads(p.read_text(encoding="utf-8")).get("users", []) if p.exists() else []
+        for u in users:
+            print(f"  {u['user']:<16} {u['role']:<9} tạo {u.get('created', '')}")
+    return 0
+
+
+def cmd_marker(args: argparse.Namespace) -> int:
+    """Khoá ký dấu .privacy.json: tạo khoá, ký lại sau khi xem, kiểm dấu (F8)."""
+    from .privacy import marker
+
+    if args.action == "init":
+        try:
+            kid = marker.init_key(args.owner or "nhóm SafeRoad", force=args.force)
+        except (FileExistsError, RuntimeError) as exc:
+            print(f"✗ {exc}", file=sys.stderr)
+            return 2
+        print(f"✓ Đã tạo khoá ký {kid} tại {marker.key_file()} (BÍ MẬT - không commit)\n"
+              f"  Khoá công khai đã thêm vào {marker.trust_file()} (commit file này).")
+        return 0
+    if not args.videos:
+        print("✗ Cần ít nhất một file video", file=sys.stderr)
+        return 2
+    bad = 0
+    for v in args.videos:
+        if args.action == "sign":
+            try:
+                meta = marker.resign(v, args.reviewed_by or "", kind=args.kind, note=args.note)
+            except (OSError, ValueError, RuntimeError) as exc:
+                print(f"✗ {v}: {exc}", file=sys.stderr)
+                bad += 1
+                continue
+            print(f"✓ {v}: đã ký ({meta['kind']}, khoá {meta['key_id']})")
+        else:
+            st = marker.marker_status(v)
+            print(f"{'✓' if st.ok else '✗'} {v}: {st.kind or '-'} - {st.reason}")
+            bad += 0 if st.ok else 1
+    return 1 if bad else 0
+
+
+def cmd_public_view(args: argparse.Namespace) -> int:
+    """Xuất số liệu gộp cho trang công khai (ô lưới, 15 phút, k ≥ 5) - F10."""
+    from .privacy.marker import sha256_file
+    from .privacy.public_view import public_view
+
+    src = Path(args.results)
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    view = public_view(payload, k=args.k, window_s=args.window, grid_m=args.grid)
+    view["source"] = src.name
+    view["source_sha256"] = sha256_file(src)
+    out = Path(args.out) if args.out else src.with_name("public_view.json")
+    out.write_text(json.dumps(view, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"✓ {out}: {len(view['buckets'])} ô công bố, {view['hidden_events']}/"
+          f"{view['total_events']} sự kiện bị ẩn vì ô < {args.k}")
     return 0
 
 
@@ -703,9 +829,11 @@ def cmd_review_score(args: argparse.Namespace) -> int:
 
     rep = score_reviewed(args.candidates, args.labels, args.duration, args.extra_missed)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    Path(args.out).write_text(json.dumps(_json_safe(rep), ensure_ascii=False, indent=2,
+                                         allow_nan=False), encoding="utf-8")
     print(json.dumps(rep, ensure_ascii=False, indent=2))
-    if rep.get("kappa_ok") is False:
+    print(f"\nĐồng thuận: {rep['agreement_text']}. Bỏ sót: {rep['miss_review']['text']}.")
+    if rep.get("kappa_status") == "fail":
         print("\nκ < 0,6: hai người hiểu protocol khác nhau - ngồi lại thống nhất rồi gán lại "
               "(protocol §8), KHÔNG lấy trung bình.")
     print(f"✓ {args.out}")
@@ -743,6 +871,11 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--max-frames", type=int, default=0)
     r.add_argument("--no-overlay", action="store_true", help="Không xuất video overlay")
     r.add_argument("--anonymize", action="store_true", help="Bật ẩn danh")
+    r.add_argument("--no-db", action="store_true", help="Không ghi CSDL SQLite")
+    r.add_argument("--trace-events", type=float, default=0.0, metavar="GIÂY",
+                   help="Kèm quỹ đạo hai xe ±GIÂY quanh mỗi cảnh báo vào results.json (truy nguyên lỗi)")
+    r.add_argument("--no-lane-gate", action="store_true",
+                   help="Tắt cổng cùng làn (để so bật/tắt trên cùng đầu vào, mục 3 góp ý)")
     r.add_argument("--review-csv", help="Ghi danh sách cảnh báo để người rà soát (CSV)")
     r.add_argument("--ground-truth", help="Bundle .pkl để lấy homography của camera mô phỏng")
     r.add_argument("--replay-detections", action="store_true",
@@ -789,7 +922,48 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--source", required=True)
     a.add_argument("--out", required=True)
     a.add_argument("--config")
+    a.add_argument("--secondary", choices=["none", "haar"],
+                   help="Bật bộ dò thứ hai độc lập (Haar mặt + biển số)")
+    a.add_argument("--fallback", choices=["frame", "drop", "none"])
+    a.add_argument("--far-field", type=float, default=0.0,
+                   help="Che luôn dải trên cùng khung hình (tỉ lệ chiều cao)")
+    a.add_argument("--conf", type=float, default=0.15,
+                   help="Ngưỡng tin cậy detector khi ẩn danh (thấp = che dư)")
+    a.add_argument("--audit", action="store_true", help="Quét lại video đầu ra bằng Haar")
     a.set_defaults(func=cmd_anonymize)
+
+    # purge
+    pg = sub.add_parser("purge", help="Xoá dữ liệu quá hạn theo chính sách lưu trữ")
+    pg.add_argument("--policy", default="configs/retention.yaml")
+    pg.add_argument("--dry-run", action="store_true", help="Chỉ liệt kê, không xoá")
+    pg.set_defaults(func=cmd_purge)
+
+    # access
+    ac = sub.add_parser("access", help="Cấp/thu hồi quyền xem dashboard")
+    ac.add_argument("action", choices=["add", "revoke", "list"])
+    ac.add_argument("--user", default="")
+    ac.add_argument("--role", default="viewer", choices=["viewer", "reviewer", "admin"])
+    ac.add_argument("--file", default="configs/access_users.json")
+    ac.set_defaults(func=cmd_access)
+
+    mk = sub.add_parser("marker", help="Khoá ký và kiểm dấu .privacy.json của video")
+    mk.add_argument("action", choices=["init", "sign", "verify"])
+    mk.add_argument("videos", nargs="*")
+    mk.add_argument("--owner", default="", help="init: tên chủ khoá ghi vào file tin cậy")
+    mk.add_argument("--force", action="store_true", help="init: thay khoá đang có")
+    mk.add_argument("--reviewed-by", default="",
+                    help="sign: tên người ĐÃ XEM LẠI video trước khi ký (bắt buộc)")
+    mk.add_argument("--kind", choices=["anonymized", "synthetic"], default=None)
+    mk.add_argument("--note", default="")
+    mk.set_defaults(func=cmd_marker)
+
+    pv = sub.add_parser("public-view", help="Xuất số liệu gộp cho trang công khai (k ≥ 5)")
+    pv.add_argument("--results", default="data/outputs/results.json")
+    pv.add_argument("--out", default="")
+    pv.add_argument("--k", type=int, default=5)
+    pv.add_argument("--window", type=float, default=900.0, help="khung thời gian (giây)")
+    pv.add_argument("--grid", type=float, default=10.0, help="cạnh ô lưới (mét)")
+    pv.set_defaults(func=cmd_public_view)
 
     # train-behavior
     t = sub.add_parser("train-behavior", help="Huấn luyện bộ phân loại hành vi")
@@ -855,8 +1029,10 @@ def build_parser() -> argparse.ArgumentParser:
     rs.add_argument("--labels", nargs="+", required=True,
                     help="CSV đã gán nhãn của từng người (cột candidate_id, label)")
     rs.add_argument("--duration", type=float, required=True, help="Thời lượng video đã rà soát (giây)")
-    rs.add_argument("--extra-missed", type=int, default=0,
-                    help="Số xung đột người xem thấy nhưng không có trong danh sách ứng viên")
+    rs.add_argument("--extra-missed", type=int, default=None,
+                    help="Số xung đột người xem thấy nhưng không có trong danh sách ứng viên, "
+                         "CHỈ truyền sau khi đã rà toàn bộ video (kể cả khi bằng 0). "
+                         "Bỏ trống = chưa rà toàn video: không tính recall toàn video.")
     rs.add_argument("--out", default="data/outputs/review_score.json")
     rs.set_defaults(func=cmd_review_score)
 

@@ -1,0 +1,82 @@
+[
+ {
+  "mode": "trend",
+  "cutin_s": 0.0,
+  "min_speed": 0.0,
+  "s1_fp_rate": 0.158,
+  "s2_alert_rate": 0.667,
+  "s2_open_lag_median": 0.61
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 1.0,
+  "min_speed": 0.4,
+  "s1_fp_rate": 0.317,
+  "s2_alert_rate": 0.922,
+  "s2_open_lag_median": 0.28
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 1.0,
+  "min_speed": 0.7,
+  "s1_fp_rate": 0.317,
+  "s2_alert_rate": 0.917,
+  "s2_open_lag_median": 0.28
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 1.0,
+  "min_speed": 1.0,
+  "s1_fp_rate": 0.3,
+  "s2_alert_rate": 0.9,
+  "s2_open_lag_median": 0.33
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 1.5,
+  "min_speed": 0.4,
+  "s1_fp_rate": 0.333,
+  "s2_alert_rate": 0.928,
+  "s2_open_lag_median": 0.23
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 1.5,
+  "min_speed": 0.7,
+  "s1_fp_rate": 0.333,
+  "s2_alert_rate": 0.922,
+  "s2_open_lag_median": 0.23
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 1.5,
+  "min_speed": 1.0,
+  "s1_fp_rate": 0.308,
+  "s2_alert_rate": 0.906,
+  "s2_open_lag_median": 0.28
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 2.0,
+  "min_speed": 0.4,
+  "s1_fp_rate": 0.333,
+  "s2_alert_rate": 0.928,
+  "s2_open_lag_median": 0.22
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 2.0,
+  "min_speed": 0.7,
+  "s1_fp_rate": 0.333,
+  "s2_alert_rate": 0.922,
+  "s2_open_lag_median": 0.23
+ },
+ {
+  "mode": "trend",
+  "cutin_s": 2.0,
+  "min_speed": 1.0,
+  "s1_fp_rate": 0.308,
+  "s2_alert_rate": 0.906,
+  "s2_open_lag_median": 0.28
+ }
+]

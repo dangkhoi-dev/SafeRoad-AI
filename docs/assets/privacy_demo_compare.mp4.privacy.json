@@ -1,0 +1,23 @@
+{
+  "kind": "synthetic",
+  "anonymized": false,
+  "synthetic": true,
+  "source": "simulator",
+  "created": "2026-11-28T06:06:16",
+  "sha256": "76b4ff83bada0029cf2b2524e25a6e4b40fc0e927cb25a2be3b0d0105f833e9e",
+  "mode": "failsafe",
+  "method": "pixelate",
+  "fallback": "frame",
+  "hold_frames": 15,
+  "secondary": "none",
+  "stats": {
+    "note": "video so sánh trên cảnh mô phỏng"
+  },
+  "resigned": {
+    "by": "Claude (cùng video mô phỏng; chỉ khác siêu dữ liệu do kho file chèn khi chép)",
+    "previous_sha256": "6390f371442b15c58f36e54a1dd12eb7cfb98253caa70803535cfe0423f2ac9c",
+    "time": "2026-11-28T06:06:16"
+  },
+  "key_id": "22be155d2008dc54",
+  "sig": "c2d9725e7b89b6bd4e0169fa2569080c6abe1485e5645103ef424bb330d54e99038eafbf2568637721742ca39598e1720c7ef899c3bb205041db4c53b6632a05"
+}

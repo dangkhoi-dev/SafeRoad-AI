@@ -17,6 +17,7 @@ import hashlib
 import json
 import math
 import platform
+import os
 import subprocess
 import sys
 import time
@@ -349,13 +350,29 @@ def environment() -> dict[str, str]:
         "numpy": numpy.__version__,
         "opencv": cv2.__version__,
     }
-    try:
-        import sklearn
+    for mod, key in (("sklearn", "scikit_learn"), ("scipy", "scipy"), ("torch", "torch"),
+                     ("ultralytics", "ultralytics")):
+        # Không import torch/ultralytics chỉ để ghi phiên bản (chậm): dùng metadata.
+        try:
+            from importlib.metadata import version
 
-        env["scikit_learn"] = sklearn.__version__
-    except Exception:
-        pass
+            env[key] = version({"sklearn": "scikit-learn"}.get(mod, mod))
+        except Exception:
+            pass
+    env["machine"] = platform.machine()
+    env["cpu_count"] = str(os.cpu_count())
     return env
+
+
+def source_tree_hash() -> str:
+    """Mã băm toàn bộ mã nguồn src/saferoad - truy được phiên bản mã kể cả khi
+    thư mục không phải git (bản nộp dạng zip) hoặc git đang 'dirty'."""
+    h = hashlib.sha256()
+    src = Path(__file__).resolve().parents[1]
+    for f in sorted(src.rglob("*.py")):
+        h.update(f.relative_to(src).as_posix().encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()[:16]
 
 
 def reproducibility(cfg: Config, extra: dict | None = None) -> dict[str, Any]:
@@ -363,6 +380,7 @@ def reproducibility(cfg: Config, extra: dict | None = None) -> dict[str, Any]:
     return {
         "command": " ".join(["saferoad", *sys.argv[1:]]) if sys.argv else "",
         "git_commit": git_commit(),
+        "source_tree_sha256": source_tree_hash(),
         "config_sha256": config_hash(cfg),
         "config": cfg.to_dict(),
         "environment": environment(),

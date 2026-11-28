@@ -21,12 +21,15 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..config import Config
+from ..privacy.anonymize import is_servable, is_synthetic
+from ..privacy.public_view import public_summary, public_view
 from ..storage.db import EventStore
+from .access import COOKIE, AccessControl, Principal
 
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
@@ -102,8 +105,13 @@ def browser_video(vid: Path) -> Path:
     khung khoá mỗi 1 s để tua chính xác. Không có ffmpeg thì trả lại file gốc.
     """
     web = vid.with_name(vid.stem + "_web.mp4")
-    if web.exists() and web.stat().st_mtime >= vid.stat().st_mtime:
-        return web
+    # Bản _web chỉ được dùng khi chính nó mang dấu hợp lệ (dẫn xuất từ file đã kiểm).
+    # Trước v2.3 file <tên>_anon_web.mp4 được phát mà không kiểm dấu (E2): ai đặt
+    # một video gốc vào đúng tên đó là dashboard phát.
+    src_ok = is_servable(vid)
+    if web.exists() and web.stat().st_mtime >= vid.stat().st_mtime and (
+            not src_ok or is_servable(web)):
+        return web if src_ok else vid
     import cv2
 
     cap = cv2.VideoCapture(str(vid))
@@ -126,8 +134,24 @@ def browser_video(vid: Path) -> Path:
                         "-movflags", "+faststart", str(tmp)], check=False, timeout=900)
         if tmp.exists() and tmp.stat().st_size > 0:
             tmp.replace(web)
+            if src_ok:
+                _derived_marker(vid, web)
+                if not is_servable(web):
+                    return vid
             return web
     return vid
+
+
+def _derived_marker(src: Path, derived: Path) -> None:
+    """Dấu cho bản chuyển mã: cùng loại và nguồn với file gốc đã kiểm, ký lại."""
+    from ..privacy.marker import build_meta, write_marker_meta
+
+    meta = json.loads((src.with_name(src.name + ".privacy.json")).read_text(encoding="utf-8"))
+    kind = meta.get("kind") or ("synthetic" if meta.get("synthetic") else "anonymized")
+    write_marker_meta(derived, build_meta(derived, kind, meta.get("source", "anonymizer"), {
+        "derived_from": {"file": src.name, "sha256": meta.get("sha256"),
+                         "transform": "ffmpeg libx264 (chỉ đổi codec để trình duyệt phát)"},
+        "stats": meta.get("stats", {})}))
 
 def create_app(
     cfg: Config,
@@ -135,6 +159,7 @@ def create_app(
     video_path: str | None = None,
     demo: bool = False,
     sample_video: str | None = None,
+    access: AccessControl | None = None,
 ) -> FastAPI:
     """Tạo ứng dụng FastAPI phục vụ dashboard.
 
@@ -143,11 +168,52 @@ def create_app(
     """
     import csv
     import os
-    import tempfile
 
-    from .jobs import JobManager
+    from .jobs import JobManager, UploadTooLarge, save_upload
 
-    app = FastAPI(title="SafeRoad AI Dashboard", version="2.0.0")
+    from ..privacy.marker import cached_status, use_ephemeral_signer
+
+    app = FastAPI(title="SafeRoad AI Dashboard", version="2.3.0")
+    acl = access or AccessControl.from_env()
+    # Video của các lượt chạy thử phải ký được dấu ngay trong tiến trình này (F8).
+    # Máy có configs/marker_signing.key thì dùng khoá đó, không thì khoá tạm.
+    use_ephemeral_signer()
+
+    # ----------------------------- Phân quyền --------------------------- #
+    def current(request: Request) -> Principal:
+        auth = request.headers.get("authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else None
+        token = token or request.cookies.get(COOKIE)
+        who = acl.authenticate(token)
+        if who is None:
+            acl.log(acl.anonymous, "auth", request.url.path, False,
+                    request.client.host if request.client else "", "token sai")
+            raise HTTPException(status_code=401, detail="Token không hợp lệ")
+        return who
+
+    def need(perm: str):
+        def dep(request: Request, who: Principal = Depends(current)) -> Principal:
+            if not who.can(perm):
+                acl.log(who, perm, request.url.path, False,
+                        request.client.host if request.client else "")
+                raise HTTPException(
+                    status_code=403 if who.user != "anonymous" else 401,
+                    detail=f"Vai trò '{who.role}' không có quyền '{perm}'")
+            return who
+        return dep
+
+    def serve_video(path: Path, who: Principal, request: Request, **kw):
+        """Chỉ phát video đã ẩn danh (hoặc mô phỏng) có dấu khớp SHA-256."""
+        ip = request.client.host if request.client else ""
+        status = cached_status(path)
+        if not status.ok:
+            acl.log(who, "video", str(path.name), False, ip, f"dấu không hợp lệ: {status.reason}")
+            raise HTTPException(
+                status_code=403,
+                detail="Video chưa được ẩn danh nên không được phát. Chạy "
+                       "'saferoad anonymize --source <video> --out <tên>_anon.mp4' trước.")
+        acl.log(who, "video", str(path.name), True, ip)
+        return FileResponse(path, **kw)
     default_source = DataSource(results_path, cfg.db_path)
     video = Path(video_path) if video_path else None
     out_dir = Path(cfg.output_dir)
@@ -155,6 +221,11 @@ def create_app(
                       max_seconds=float(os.environ.get("SAFEROAD_MAX_SECONDS", "30")))
     sources: dict[str, DataSource] = {}
     sample = sample_video or os.environ.get("SAFEROAD_SAMPLE_VIDEO")
+    # Video mẫu nằm trong gói deploy nên phải là video đã che hoặc mô phỏng có dấu
+    # hợp lệ (F9) - video gốc chưa che không được dùng làm mẫu công khai.
+    if demo and sample and Path(sample).exists() and not cached_status(sample).ok:
+        log.warning("Bỏ video mẫu %s: %s", sample, cached_status(sample).reason)
+        sample = None
     sample_preset = os.environ.get("SAFEROAD_SAMPLE_PRESET", "street")
 
     def src(job: str = "") -> DataSource:
@@ -180,12 +251,81 @@ def create_app(
         flags = {"demo": demo, "sample": bool(sample and Path(sample).exists())}
         return text.replace("<script>", f"<script>window.SAFEROAD_FLAGS={json.dumps(flags)};</script>\n<script>", 1)
 
+    # ------------------------- Đăng nhập / quản trị -------------------- #
+    @app.post("/api/login")
+    def api_login(request: Request, payload: dict) -> JSONResponse:
+        token = str(payload.get("token", ""))
+        who = acl.authenticate(token) if token else None
+        ip = request.client.host if request.client else ""
+        if who is None or who.user == "anonymous":
+            acl.log(acl.anonymous, "login", "/api/login", False, ip)
+            raise HTTPException(status_code=401, detail="Token không hợp lệ")
+        acl.log(who, "login", "/api/login", True, ip)
+        resp = JSONResponse({"user": who.user, "role": who.role})
+        resp.set_cookie(COOKIE, token, httponly=True, samesite="strict",
+                        secure=request.url.scheme == "https", max_age=8 * 3600)
+        return resp
+
+    @app.post("/api/logout")
+    def api_logout() -> JSONResponse:
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE)
+        return resp
+
+    @app.get("/api/whoami")
+    def api_whoami(who: Principal = Depends(current)) -> JSONResponse:
+        from .access import PERMISSIONS
+        return JSONResponse({"user": who.user, "role": who.role,
+                             "permissions": sorted(PERMISSIONS.get(who.role, set()))})
+
+    @app.get("/api/admin/audit")
+    def api_audit(request: Request, n: int = 200,
+                  who: Principal = Depends(need("audit"))) -> JSONResponse:
+        acl.log(who, "audit", "/api/admin/audit", True,
+                request.client.host if request.client else "")
+        lines: list[dict] = []
+        for log_path in (acl.audit_log, out_dir / "privacy_audit.jsonl"):
+            if log_path.exists():
+                for ln in log_path.read_text(encoding="utf-8").splitlines()[-n:]:
+                    try:
+                        lines.append({"log": log_path.name, **json.loads(ln)})
+                    except ValueError:
+                        continue
+        return JSONResponse({"entries": lines[-n:]})
+
+    @app.post("/api/admin/purge")
+    def api_purge(request: Request, dry_run: bool = True,
+                  who: Principal = Depends(need("purge"))) -> JSONResponse:
+        from ..storage.retention import RetentionPolicy, purge
+        pol_path = Path(os.environ.get("SAFEROAD_RETENTION", "configs/retention.yaml"))
+        policy = RetentionPolicy.load(pol_path) if pol_path.exists() else RetentionPolicy.default()
+        rep = purge(policy, dry_run=dry_run)
+        acl.log(who, "purge", str(pol_path), True,
+                request.client.host if request.client else "",
+                f"dry_run={dry_run} n={len(rep['deleted'])}")
+        return JSONResponse(rep)
+
+    # ------------------------------------------------------------------ #
+    def detailed(job: str, who: Principal) -> bool:
+        """Chi tiết từng sự kiện: viewer trở lên, hoặc người giữ mã job của chính mình.
+
+        Người chưa đăng nhập chỉ thấy số liệu gộp ô lưới / 15 phút, k ≥ 5 (F10).
+        """
+        return bool(job) or who.can("events")
+
     @app.get("/api/summary")
-    def api_summary(job: str = "") -> JSONResponse:
+    def api_summary(job: str = "",
+                    who: Principal = Depends(need("aggregate"))) -> JSONResponse:
         data = src(job).payload()
-        has_video = (jobs.video_path(job) is not None) if job else bool(video and video.exists())
+        detail = detailed(job, who)
+        if job:
+            has_video = jobs.video_path(job) is not None
+        else:
+            has_video = bool(video and video.exists() and (
+                who.can("video_anonymized") or is_synthetic(video)))
         return JSONResponse({
-            "summary": data.get("summary", {}),
+            "summary": data.get("summary", {}) if detail else public_summary(data.get("summary", {})),
+            "restricted": not detail,
             "site": data.get("site", cfg.site.name),
             "site_short": cfg.site.short_name,
             "thresholds": {
@@ -195,12 +335,19 @@ def create_app(
             },
             "has_video": has_video,
             "job": job or None,
+            "user": {"name": who.user, "role": who.role},
         })
 
     @app.get("/api/events")
     def api_events(limit: int = 500, min_risk: float = 0.0, kind: str = "",
-                   job: str = "") -> JSONResponse:
-        """Danh sách sự kiện, mới nhất trước; lọc theo mức rủi ro và kiểu."""
+                   job: str = "", who: Principal = Depends(need("aggregate"))) -> JSONResponse:
+        """Danh sách sự kiện, mới nhất trước; lọc theo mức rủi ro và kiểu.
+
+        Người chưa đăng nhập: không có danh sách, chỉ bảng gộp ô lưới / 15 phút (F10).
+        """
+        if not detailed(job, who):
+            return JSONResponse({"events": [], "count": 0, "restricted": True,
+                                 "public": public_view(src(job).payload())})
         events = src(job).payload().get("events", [])
         if min_risk > 0:
             events = [e for e in events if e.get("risk_score", 0) >= min_risk]
@@ -210,29 +357,46 @@ def create_app(
         return JSONResponse({"events": events, "count": len(events)})
 
     @app.get("/api/event/{event_id}")
-    def api_event(event_id: str, job: str = "") -> JSONResponse:
+    def api_event(event_id: str, job: str = "",
+                  who: Principal = Depends(need("aggregate"))) -> JSONResponse:
+        if not detailed(job, who):
+            raise HTTPException(status_code=401 if who.user == "anonymous" else 403,
+                                detail="Cần đăng nhập vai trò viewer trở lên để xem từng sự kiện")
         for e in src(job).payload().get("events", []):
             if e.get("event_id") == event_id:
                 return JSONResponse(e)
         raise HTTPException(status_code=404, detail=f"Không tìm thấy sự kiện {event_id}")
 
     @app.get("/api/riskmap")
-    def api_riskmap(job: str = "") -> JSONResponse:
-        rm = src(job).payload().get("risk_map")
+    def api_riskmap(job: str = "", who: Principal = Depends(need("aggregate"))) -> JSONResponse:
+        payload = src(job).payload()
+        rm = payload.get("risk_map")
         if not rm:
             return JSONResponse({"cells": [], "hotspots": [], "bounds": None})
+        if not detailed(job, who):
+            return JSONResponse({**public_view(payload)["risk_map"], "restricted": True})
         return JSONResponse(rm)
 
     @app.get("/api/timeline")
-    def api_timeline(job: str = "") -> JSONResponse:
-        return JSONResponse({"timeline": src(job).payload().get("timeline", [])})
+    def api_timeline(job: str = "", who: Principal = Depends(need("aggregate"))) -> JSONResponse:
+        payload = src(job).payload()
+        if not detailed(job, who):
+            pv = public_view(payload)
+            return JSONResponse({"timeline": pv["timeline"], "restricted": True,
+                                 "window_s": pv["window_s"], "k": pv["k"]})
+        return JSONResponse({"timeline": payload.get("timeline", [])})
 
     @app.get("/api/behaviors")
-    def api_behaviors(job: str = "") -> JSONResponse:
-        return JSONResponse({"behaviors": src(job).payload().get("behaviors", [])})
+    def api_behaviors(job: str = "", who: Principal = Depends(need("aggregate"))) -> JSONResponse:
+        # Bảng theo từng xe chỉ dành cho người đăng nhập; công khai: số đếm theo loại.
+        payload = src(job).payload()
+        if not detailed(job, who):
+            return JSONResponse({"behaviors": [], "restricted": True,
+                                 "counts": public_view(payload)["behavior_counts"]})
+        return JSONResponse({"behaviors": payload.get("behaviors", [])})
 
     @app.get("/api/evaluation")
-    def api_evaluation() -> JSONResponse:
+    def api_evaluation(_w: Principal = Depends(need("aggregate"))) -> JSONResponse:
         """Kết quả đánh giá: mô phỏng, lưới điều kiện, dữ liệu thật, hiệu chuẩn."""
         def read(name: str):
             path = out_dir / name
@@ -256,17 +420,27 @@ def create_app(
         })
 
     @app.get("/api/video")
-    def api_video(job: str = ""):
+    def api_video(request: Request, job: str = "", who: Principal = Depends(current)):
+        # Video của một job: mã job (ngẫu nhiên, chỉ người tải lên biết) là quyền
+        # xem video ĐÃ CHE của chính job đó. Video chung: cần vai trò viewer trở lên.
+        # Video mô phỏng (dấu synthetic hợp lệ, không có người thật) thì ai cũng xem
+        # được - đó là video minh hoạ của bản demo công khai.
+        if not job and not who.can("video_anonymized") and not (
+                video and video.exists() and is_synthetic(video)):
+            acl.log(who, "video_anonymized", "/api/video", False,
+                    request.client.host if request.client else "")
+            raise HTTPException(status_code=401 if who.user == "anonymous" else 403,
+                                detail="Cần đăng nhập vai trò viewer trở lên để xem video")
         path = jobs.video_path(job) if job else video
         if not path or not Path(path).exists():
             raise HTTPException(status_code=404, detail="Chưa có video overlay")
         kind = {".webm": "video/webm", ".mp4": "video/mp4",
                 ".mov": "video/quicktime"}.get(Path(path).suffix.lower(), "video/mp4")
-        return FileResponse(path, media_type=kind)
+        return serve_video(Path(path), who, request, media_type=kind)
 
     # ---------------------- Chạy thử trên video tải lên ----------------- #
     @app.get("/api/presets")
-    def api_presets() -> JSONResponse:
+    def api_presets(_w: Principal = Depends(need("aggregate"))) -> JSONResponse:
         return JSONResponse({"presets": JobManager.presets(), "demo": demo,
                              "max_seconds": jobs.max_seconds,
                              "sample": bool(sample and Path(sample).exists())})
@@ -278,18 +452,28 @@ def create_app(
         suffix = Path(file.filename or "video.mp4").suffix.lower() or ".mp4"
         if suffix not in (".mp4", ".mov", ".avi", ".mkv", ".webm"):
             raise HTTPException(status_code=400, detail="Chỉ nhận video MP4/MOV/AVI/MKV/WEBM")
-        tmp = Path(tempfile.mkdtemp(prefix="saferoad_")) / f"upload{suffix}"
-        size = 0
-        with open(tmp, "wb") as fh:
-            while chunk := await file.read(1 << 20):
-                size += len(chunk)
-                if size > jobs.max_mb * (1 << 20):
-                    raise HTTPException(status_code=413, detail=f"File quá {jobs.max_mb:.0f} MB")
-                fh.write(chunk)
+        # Kiểm preset và máy rảnh TRƯỚC khi chép file của người dùng ra đĩa.
         try:
-            job = jobs.submit(tmp, preset)
+            jobs.check_ready(preset)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        # File nằm trong data/jobs/incoming/ (purge quét được), tên ngẫu nhiên 128 bit.
+        # Mọi nhánh không giao file cho job (quá cỡ, ngắt kết nối, máy vừa bận) đều xoá.
+        tmp = jobs.new_upload_path(suffix)
+        handed_over = False
+        try:
+            await save_upload(file, tmp, jobs.max_mb * (1 << 20))
+            job = jobs.submit(tmp, preset, owned_upload=True)
+            handed_over = True
+        except UploadTooLarge as exc:
+            raise HTTPException(status_code=413, detail=str(exc))
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(status_code=409, detail=str(exc))
+        finally:
+            if not handed_over:
+                tmp.unlink(missing_ok=True)
         return JSONResponse(job.to_dict())
 
     @app.post("/api/jobs/sample")
@@ -312,8 +496,15 @@ def create_app(
         return JSONResponse(job.to_dict())
 
     # ----------------------------- Rà soát nhãn ------------------------- #
+    def _servable_review_video(vid: Path) -> Path | None:
+        """Video gốc trong CSV hoặc bản ``<tên>_anon.mp4`` cạnh nó, nếu đã ẩn danh."""
+        for cand in (vid, vid.with_name(vid.stem + "_anon.mp4")):
+            if cand.exists() and is_servable(cand):
+                return cand
+        return None
+
     @app.get("/api/review")
-    def api_review_list() -> JSONResponse:
+    def api_review_list(_w: Principal = Depends(need("review"))) -> JSONResponse:
         # Bỏ các danh sách rỗng (đoạn video không có cảnh báo nào) - không có gì để gán.
         names = sorted(p.stem.replace("review_candidates_", "")
                        for p in out_dir.glob("review_candidates_*.csv")
@@ -321,7 +512,8 @@ def create_app(
         return JSONResponse({"datasets": names})
 
     @app.get("/api/review/{name}")
-    def api_review(name: str, job: str = "") -> JSONResponse:
+    def api_review(name: str, job: str = "",
+                   _w: Principal = Depends(need("review"))) -> JSONResponse:
         if name == "job":
             events = src(job).payload().get("events", [])
             rows = [{"candidate_id": e["event_id"], "source": "system", "t_s": e["t"],
@@ -337,7 +529,11 @@ def create_app(
             rows = list(csv.DictReader(fh))
         vid = rows[0].get("video") if rows else ""
         url = ""
-        if vid and Path(vid).exists():
+        anon = _servable_review_video(Path(vid)) if vid else None
+        for r in rows:
+            r.pop("video", None)       # không lộ đường dẫn file gốc ra trình duyệt
+        if anon is not None:
+            vid = str(anon)
             # Gắn phiên bản theo file thật sẽ phát: trình duyệt từng lưu đệm bản mp4v
             # không phát được thì đổi URL là bỏ qua bản đệm cũ.
             st = browser_video(Path(vid)).stat()
@@ -345,7 +541,8 @@ def create_app(
         return JSONResponse({"rows": rows, "video": url})
 
     @app.get("/api/review/{name}/video")
-    def api_review_video(name: str):
+    def api_review_video(name: str, request: Request,
+                         who: Principal = Depends(need("review"))):
         path = out_dir / f"review_candidates_{name}.csv"
         if not path.exists():
             raise HTTPException(status_code=404)
@@ -354,11 +551,16 @@ def create_app(
         vid = Path(first["video"]) if first and first.get("video") else None
         if vid is None or not vid.exists():
             raise HTTPException(status_code=404, detail="Video gốc không có trên máy chủ này")
-        return FileResponse(browser_video(vid), media_type="video/mp4",
-                            headers={"Cache-Control": "no-cache"})
+        anon = _servable_review_video(vid)
+        if anon is None:
+            return serve_video(vid, who, request)      # ném 403 + ghi nhật ký
+        acl.log(who, "video", anon.name, True, request.client.host if request.client else "")
+        return FileResponse(browser_video(anon), media_type="video/mp4",
+                            headers={"Cache-Control": "no-store"})
 
     @app.post("/api/review/{name}")
-    async def api_review_save(name: str, payload: dict) -> JSONResponse:
+    async def api_review_save(name: str, payload: dict, request: Request,
+                              who: Principal = Depends(need("review"))) -> JSONResponse:
         reviewer = "".join(ch for ch in str(payload.get("reviewer", "")) if ch.isalnum() or ch in "-_")
         if not reviewer:
             raise HTTPException(status_code=400, detail="Cần tên người rà soát")
@@ -369,6 +571,8 @@ def create_app(
             w.writerow(["candidate_id", "label", "reviewer", "note"])
             for cid, lab in sorted(labels.items()):
                 w.writerow([cid, lab.get("label", ""), reviewer, lab.get("note", "")])
+        acl.log(who, "review_save", path.name, True,
+                request.client.host if request.client else "", f"n={len(labels)}")
         return JSONResponse({"saved": str(path), "n": len(labels)})
 
     return app

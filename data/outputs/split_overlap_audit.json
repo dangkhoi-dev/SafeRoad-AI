@@ -1,0 +1,51 @@
+{
+  "datasets": [
+    {
+      "dataset": "street",
+      "camera": "Đại lộ Kaggle (1 camera mái nhà)",
+      "video_split": "cùng một video, chia theo thời gian",
+      "train_frames": "0-6299 (mỗi 10 khung lấy 1 ảnh)",
+      "n_train_images": 630,
+      "gap_s": 10.0,
+      "test_frames": "6600-8999",
+      "val_frames": "lấy từ đoạn test, mỗi 30 khung (80 ảnh) - chỉ theo dõi, trọng số dùng là last.pt (train_street_yolo.py)",
+      "val_inside_test": true,
+      "adjacent_train_image_spacing_s": 0.333,
+      "frame_overlap_train_test": 0,
+      "ids": null,
+      "missing": "thiếu data/processed/street/street_groundtruth.pkl - không tính được số ID xe chung giữa train và test; chạy lại sau khi dựng bundle (saferoad prepare-street / prepare-real)"
+    },
+    {
+      "dataset": "mvti",
+      "camera": "MVTI Infrastructure (1 camera hạ tầng)",
+      "video_split": "cùng một video, chia theo thời gian",
+      "train_frames": "0-1499 (mỗi 5 khung lấy 1 ảnh)",
+      "n_train_images": 300,
+      "gap_s": 6.67,
+      "test_frames": "1700-2440",
+      "val_frames": "lấy từ đoạn test, mỗi 15 khung (50 ảnh) - chỉ theo dõi, trọng số dùng là last.pt (train_street_yolo.py)",
+      "val_inside_test": true,
+      "adjacent_train_image_spacing_s": 0.167,
+      "frame_overlap_train_test": 0,
+      "ids": null,
+      "missing": "thiếu data/processed/mvti/infrastructure_groundtruth.pkl - không tính được số ID xe chung giữa train và test; chạy lại sau khi dựng bundle (saferoad prepare-street / prepare-real)"
+    }
+  ],
+  "stored_unseen_results": {
+    "mvti_finetuned_test": {
+      "mAP50": 0.5743,
+      "n_gt": 500,
+      "n_unseen_tracks": 3,
+      "n_test_tracks": 17,
+      "seen_before_frame": 1500
+    },
+    "mvti_pretrained_test": {
+      "mAP50": 0.3219,
+      "n_gt": 500,
+      "n_unseen_tracks": 3,
+      "n_test_tracks": 17,
+      "seen_before_frame": 1500
+    }
+  },
+  "note": "Đại lộ chưa có phép đo trên xe chưa thấy (evaluate-real chưa chạy --seen-before cho street); MVTI: 'đã thấy' = xuất hiện trước khung 1500, không phải 'có trong ảnh train'."
+}

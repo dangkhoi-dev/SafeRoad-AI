@@ -1,0 +1,128 @@
+{
+ "machine": {
+  "os": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "cpu_count_logical": 4,
+  "processor": "x86_64",
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "ram_gb": 15.7,
+  "torch": "2.15.0+cu132",
+  "torch_threads": 3,
+  "cuda_available": false,
+  "ultralytics": "8.4.220",
+  "numpy": "2.5.5",
+  "opencv": "5.1.0"
+ },
+ "video": {
+  "source": "../bench_1080p.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30.0,
+  "frames": 300
+ },
+ "config": "configs/street.yaml",
+ "max_frames": 300,
+ "runs": [
+  {
+   "variant": "core",
+   "repeat": 0,
+   "n_frames": 300,
+   "processing_fps": 39.4,
+   "wall_fps": 24.96,
+   "wall_seconds_incl_model_load": 14.0,
+   "frame_latency_median_ms": 25.38,
+   "frame_latency_p95_ms": 32.75,
+   "decode_ms_median": 1.61,
+   "stage_ms_mean": {
+    "detection": 38.21,
+    "tracking": 0.01,
+    "trajectory": 0.0,
+    "conflict": 0.0
+   },
+   "detector": "YoloDetector",
+   "weights": "models/saferoad_street_yolo11n.pt",
+   "imgsz": 640,
+   "backend": "yolo",
+   "n_events": 0,
+   "emit_minus_peak_s": []
+  },
+  {
+   "variant": "core",
+   "repeat": 1,
+   "n_frames": 300,
+   "processing_fps": 36.14,
+   "wall_fps": 32.66,
+   "wall_seconds_incl_model_load": 9.25,
+   "frame_latency_median_ms": 27.67,
+   "frame_latency_p95_ms": 34.57,
+   "decode_ms_median": 1.65,
+   "stage_ms_mean": {
+    "detection": 28.47,
+    "tracking": 0.01,
+    "trajectory": 0.0,
+    "conflict": 0.0
+   },
+   "detector": "YoloDetector",
+   "weights": "models/saferoad_street_yolo11n.pt",
+   "imgsz": 640,
+   "backend": "yolo",
+   "n_events": 0,
+   "emit_minus_peak_s": []
+  },
+  {
+   "variant": "privacy_overlay",
+   "repeat": 0,
+   "n_frames": 300,
+   "processing_fps": 27.83,
+   "wall_fps": 24.84,
+   "wall_seconds_incl_model_load": 12.15,
+   "frame_latency_median_ms": 35.93,
+   "frame_latency_p95_ms": 56.03,
+   "decode_ms_median": 1.19,
+   "stage_ms_mean": {
+    "detection": 27.68,
+    "privacy": 4.12,
+    "tracking": 0.01,
+    "trajectory": 0.0,
+    "conflict": 0.0,
+    "overlay": 6.96
+   },
+   "detector": "YoloDetector",
+   "weights": "models/saferoad_street_yolo11n.pt",
+   "imgsz": 640,
+   "backend": "yolo",
+   "n_events": 0,
+   "emit_minus_peak_s": []
+  },
+  {
+   "variant": "privacy_overlay",
+   "repeat": 1,
+   "n_frames": 300,
+   "processing_fps": 22.98,
+   "wall_fps": 20.98,
+   "wall_seconds_incl_model_load": 14.37,
+   "frame_latency_median_ms": 43.51,
+   "frame_latency_p95_ms": 62.16,
+   "decode_ms_median": 1.46,
+   "stage_ms_mean": {
+    "detection": 33.18,
+    "privacy": 4.64,
+    "tracking": 0.02,
+    "trajectory": 0.0,
+    "conflict": 0.0,
+    "overlay": 7.94
+   },
+   "detector": "YoloDetector",
+   "weights": "models/saferoad_street_yolo11n.pt",
+   "imgsz": 640,
+   "backend": "yolo",
+   "n_events": 0,
+   "emit_minus_peak_s": []
+  }
+ ],
+ "definitions": {
+  "processing_fps": "1000 / trung vị độ trễ xử lý một frame, không gồm giải mã video",
+  "wall_fps": "số frame / thời gian vòng lặp chính (gồm giải mã, ghi video)",
+  "wall_seconds_incl_model_load": "gồm cả nạp model và khởi tạo"
+ }
+}

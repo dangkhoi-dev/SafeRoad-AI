@@ -99,6 +99,10 @@ class HomographyConfig:
     fallback_scale: float = 0.05      # 1 px ≈ 5 cm (giá trị an toàn cho cam ~12 m)
     #: Làm mượt quỹ đạo mặt đất bằng cửa sổ trung bình trượt.
     smooth_window: int = 5
+    #: Kích thước khung hình [rộng, cao] lúc lấy điểm hiệu chuẩn. Có giá trị thì
+    #: pipeline từ chối chạy video khác độ phân giải (homography theo pixel sẽ sai
+    #: mà không báo). Rỗng = chỉ kiểm tra các điểm mốc nằm trong khung hình.
+    frame_size: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -127,6 +131,18 @@ class ConflictConfig:
     #: giả định khi hiệu chuẩn homography, không dò theo dữ liệu đánh giá.
     same_lane_gate: bool = True
     lateral_half_width_m: float = 1.75
+    #: Ngoại lệ nhập làn cho cổng cùng làn (v2.2): cặp đang lệch ngang ≥ nửa làn
+    #: nhưng khoảng lệch thu hẹp đủ nhanh để dưới nửa làn trong
+    #: ``lane_gate_cutin_s`` giây tới thì KHÔNG bị chặn. 0 = tắt (hành vi v2.0/2.1).
+    lane_gate_cutin_s: float = 0.0
+    #: Tốc độ thu hẹp lệch ngang tối thiểu (m/s) để coi là đang nhập làn - lọc
+    #: rung vị trí của track khi hai xe chạy song song.
+    lane_gate_cutin_min_speed: float = 0.5
+    #: Cách đo xu hướng thu hẹp: "trend" = lệch ngang giảm liên tục trong
+    #: ``lane_gate_cutin_window_s`` giây gần nhất (đo trên lịch sử track, bền với
+    #: rung hơn); "velocity" = từ vận tốc tức thời (nhạy hơn, nhiều báo nhầm hơn).
+    lane_gate_cutin_mode: str = "trend"
+    lane_gate_cutin_window_s: float = 0.6
     #: Tốc độ tối thiểu của ít nhất một đối tượng (m/s) - lọc xe đang dừng.
     min_abs_speed: float = 0.8
     #: Khoảng thời gian tối thiểu giữa hai lần ghi cùng một cặp (giây) -
@@ -227,10 +243,115 @@ class PrivacyConfig:
     blur_plates: bool = True
     #: Cường độ làm mờ (kernel Gaussian, số lẻ).
     blur_kernel: int = 31
-    #: Tỉ lệ phần trên bbox người được coi là vùng mặt.
-    face_ratio: float = 0.28
-    #: Tỉ lệ phần dưới bbox xe được coi là vùng biển số.
-    plate_band: tuple[float, float] = (0.55, 0.95)
+    #: Tỉ lệ phần trên bbox người được coi là vùng đầu/mặt.
+    face_ratio: float = 0.22
+    #: Dải dọc (tỉ lệ chiều cao bbox xe) chứa biển số. Camera đặt cao nhìn xiên: bbox
+    #: gồm cả nóc xe nên biển số (cản trước/sau) nằm ở nửa dưới.
+    plate_band: tuple[float, float] = (0.45, 0.98)
+
+    # --- v2.2: che vừa khít + fail-safe theo tầng, xem privacy/anonymize.py --- #
+    #: "failsafe" (mặc định) hoặc "legacy" (bản v2.0, chỉ để so sánh).
+    mode: str = "failsafe"
+    #: "pixelate" (khảm + mờ, không khôi phục được) | "gaussian" | "fill" (tô kín).
+    method: str = "pixelate"
+    #: Bề rộng vùng biển số, tỉ lệ bề rộng bbox xe (ô tô/xe tải; xe 2 bánh dùng 0.8).
+    #: Rộng hơn bề ngang tấm biển vì nhìn chéo góc biển số lệch khỏi tâm bbox.
+    plate_width: float = 0.75
+    #: (v2.3, F4) Vùng đầu người trên xe 2 bánh: rộng ``rider_width`` bbox, từ trên
+    #: mép tới ``rider_band`` chiều cao - đủ cho xe chở 2-3 người.
+    rider_width: float = 0.90
+    rider_band: float = 0.40
+    #: (v2.3, F4) Vùng kính chắn gió của ô tô/xe tải đủ lớn trong khung.
+    windshield: bool = True
+    windshield_band: tuple[float, float] = (0.05, 0.50)
+    windshield_width: float = 0.84
+    windshield_min_px: float = 140.0
+    #: Lề quanh vùng che: tỉ lệ cạnh vùng + số pixel cố định.
+    pad: float = 0.08
+    pad_px: int = 7
+    #: Cạnh tối thiểu (px) của một vùng che - vật nhỏ ở xa vẫn có vùng che đủ phủ.
+    min_region_px: int = 10
+    #: Số frame tiếp tục che vùng biển số/mặt của đối tượng vừa mất dấu (0.5 s @30fps).
+    hold_frames: int = 15
+    #: Lề nới thêm mỗi frame mất dấu, pixel (bị chặn bởi hold_growth_cap × cạnh vùng).
+    hold_growth_px: float = 2.0
+    hold_growth_cap: float = 1.0
+    #: Đối tượng gần như đứng yên (< static_speed_px px/frame) được giữ tới
+    #: hold_static_frames frame (5 s) - lớp chuyển động không thấy vật đứng yên.
+    hold_static_frames: int = 150
+    static_speed_px: float = 1.0
+    #: (v2.3) Vật mất dấu: ngoài vùng dự đoán, che cả chỗ thấy cuối (có thể nó đã
+    #: dừng - đèn đỏ, kẹt xe) chừng nào còn dấu hiệu vật vẫn ở đó: trừ nền thấy tiền
+    #: cảnh (>= stop_anchor_fg diện tích) hoặc ảnh vùng đó vẫn giống lúc thấy cuối.
+    #: (v2.3, F5) Vật đứng yên mà tiền cảnh trong bbox < tỉ lệ này: nền đã "nuốt" nó,
+    #: tiền cảnh bên trong là của vật khác => không trừ bbox đó khỏi lớp chuyển động.
+    absorbed_fg: float = 0.15
+    stop_anchor: bool = True
+    stop_anchor_fg: float = 0.3
+    #: Ảnh vùng neo còn tương quan >= ngưỡng này với lúc thấy cuối => vật vẫn đứng đó
+    #: (kể cả khi trừ nền đã "nuốt" nó vào nền sau vài giây đứng yên).
+    stop_anchor_ncc: float = 0.6
+    stop_anchor_max_frames: int = 9000   # tối đa 5 phút @30fps
+    #: Đối tượng mất dấu mà vị trí dự đoán nằm >= 50% trong bbox của một đối tượng
+    #: khác đang được thấy (bị che khuất / bị NMS gộp, lớp chuyển động cũng không
+    #: tách được) thì giữ tới hold_occluded_frames frame (3 s).
+    hold_occluded_frames: int = 90
+    #: Chống rung bbox: với vết đã ổn định (>= 3 lần thấy), nếu bbox frame này lệch
+    #: khỏi vị trí dự đoán thì che HỢP của cả hai (bbox co/giật 1 frame không làm lộ).
+    track_union: bool = True
+    #: Lớp chuyển động (camera cố định): trừ nền MOG2 tìm vật đang chuyển động mà
+    #: detector KHÔNG thấy => che vật đó. Thay cho việc che toàn khung khi detector hụt.
+    motion: bool = True
+    motion_width: int = 320          # độ phân giải xử lý trừ nền (px chiều ngang)
+    motion_warmup: int = 25          # số frame học nền trước khi tin lớp này
+    motion_history: int = 1500       # độ dài nhớ nền (frame): vật dừng lâu vẫn là tiền cảnh
+    motion_min_area: float = 0.0004  # diện tích blob tối thiểu, tỉ lệ khung
+    motion_max_fg: float = 0.45      # tiền cảnh vượt tỉ lệ này => cảnh đổi/rung, bỏ lớp này
+    #: (v2.3) Cân bằng độ sáng trước khi trừ nền: cảnh tối đột ngột (mây, mất đèn,
+    #: hầm) được nhân hệ số về mức sáng tham chiếu, để lớp chuyển động vẫn thấy người
+    #: đi bộ mà detector bỏ sót. Thiếu bước này, seed 101 lộ 3 vùng mặt trong cảnh tối.
+    motion_normalize: bool = True
+    #: (v2.3) Nới vùng che quanh vật chuyển động bị bỏ sót: khối MOG2 thường chỉ
+    #: phủ phần chuyển động rõ nhất của xe/người, biển số ở mép khối bị hở một nửa.
+    motion_pad: float = 0.20
+    motion_pad_px: float = 4.0
+    #: (v2.3) Trong lúc lớp chuyển động còn học nền (motion_warmup frame đầu video)
+    #: chưa có gì đỡ khi detector hụt => che toàn khung (≈0,8 s đầu mỗi video).
+    warmup_fallback: bool = True
+    motion_max_gain: float = 10.0    # hệ số nhân sáng tối đa
+    motion_ref_alpha: float = 0.002  # tốc độ mức sáng tham chiếu đi theo cảnh (~17 s @30fps)
+    #: Vùng luôn che bất kể detector (đa giác pixel [[x, y], ...]) - vỉa hè, cửa nhà...
+    zones: list = field(default_factory=list)
+    #: Che dải trên cùng khung hình (tỉ lệ chiều cao, 0 = tắt). Không khuyến nghị
+    #: từ v2.2 - lớp chuyển động đã bắt vật nhỏ ở xa mà không che cả dải.
+    far_field_y: float = 0.0
+    #: Che dải sát mép trái/phải (0 = tắt). Không khuyến nghị từ v2.2 (như trên).
+    edge_band: float = 0.0
+    #: Che toàn khung CHỈ khi không còn lớp nào dùng được (detector lỗi và lớp chuyển
+    #: động chưa sẵn sàng/cảnh đổi đột ngột): "frame" | "drop" (bỏ frame) | "none".
+    fallback: str = "frame"
+    #: Che toàn khung ngắn hạn khi độ sáng toàn cảnh đổi đột ngột (>25%): lúc đó cả
+    #: lớp chuyển động lẫn detector đều kém tin cậy. Chỉ vài frame mỗi lần đổi sáng.
+    light_change_fallback: bool = True
+    #: Giữ ngần này frame che toàn khung sau sự cố trên (để lớp chuyển động học lại).
+    fallback_hold: int = 3
+    #: (v2.1) độ sáng dưới ngưỡng => che toàn khung. v2.2 mặc định TẮT (0): cảnh
+    #: tối vẫn được lớp chuyển động + bám vết bảo vệ, che toàn khung chỉ làm mất video.
+    min_brightness: float = 0.0
+    #: (v2.1) số detection sụt dưới tỉ lệ này so với trung bình => che toàn khung.
+    #: v2.2 chỉ ghi nhận sự kiện, xử lý bằng bám vết + lớp chuyển động.
+    dropout_ratio: float = 0.35
+    dropout_min_prev: float = 3.0
+    dropout_window: int = 15
+    #: (v2.1, chỉ còn cho bản tham chiếu) bbox thấp hơn => che cả bbox.
+    small_box_px: int = 64
+    #: (v2.1, chỉ còn cho bản tham chiếu) lề tăng theo tỉ lệ mỗi frame mất dấu.
+    hold_growth: float = 0.03
+    #: Bộ dò thứ hai độc lập (OpenCV Haar mặt + biển số): "none" | "haar".
+    secondary: str = "none"
+    #: Cho phép xuất video KHÔNG ẩn danh. Chỉ có hiệu lực khi detector là
+    #: ReplayDetector (dữ liệu mô phỏng); với detector thật luôn bị ép ẩn danh.
+    allow_unblurred_output: bool = False
 
 
 @dataclass

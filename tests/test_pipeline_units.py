@@ -351,7 +351,9 @@ class TestPrivacy:
         rng = np.random.default_rng(0)
         frame = rng.integers(0, 255, (200, 200, 3), dtype=np.uint8)
         det = Detection((50.0, 50.0, 90.0, 150.0), 0.9, VehicleClass.PEDESTRIAN)
-        out = Anonymizer(PrivacyConfig(enabled=True)).apply(frame, [det])
+        # v2.3: mặc định che toàn khung trong 25 khung khởi động lớp chuyển động
+        # (warmup_fallback, kiểm riêng trong test_privacy_failsafe). Ở đây kiểm vùng đầu.
+        out = Anonymizer(PrivacyConfig(enabled=True, warmup_fallback=False)).apply(frame, [det])
         head = out[50:78, 56:84]
         original = frame[50:78, 56:84]
         assert head.std() < original.std()
@@ -359,8 +361,10 @@ class TestPrivacy:
         assert np.array_equal(out[180:, 180:], frame[180:, 180:])
 
     def test_stats_counted(self):
-        frame = np.zeros((200, 200, 3), dtype=np.uint8)
-        anon = Anonymizer(PrivacyConfig(enabled=True))
+        # Khung xám trung tính: khung đen tuyệt đối giờ bị coi là "quá tối" và
+        # che toàn khung (fail-safe) - ca đó được kiểm riêng trong test_privacy_failsafe.
+        frame = np.full((200, 200, 3), 128, dtype=np.uint8)
+        anon = Anonymizer(PrivacyConfig(enabled=True, warmup_fallback=False))
         anon.apply(frame, [
             Detection((10.0, 10.0, 50.0, 110.0), 0.9, VehicleClass.PEDESTRIAN),
             Detection((60.0, 60.0, 140.0, 100.0), 0.9, VehicleClass.CAR),
