@@ -96,7 +96,7 @@ def web():
     return create_app(
         cfg,
         results_path="data/outputs/results.json",
-        video_path="docs/assets/demo_overlay.mp4",
+        video_path="docs/assets/dense_traffic_masked_40s.mp4",
         demo=True,
         sample_video=sample if os.path.exists(sample) else None,
     )

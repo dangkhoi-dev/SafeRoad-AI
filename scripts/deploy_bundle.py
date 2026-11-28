@@ -38,7 +38,8 @@ SERVER_OUTPUTS = [
     "calibration_street.json",
 ]
 #: Video có thể vào gói (khi dấu hợp lệ): video overlay minh hoạ và video mẫu.
-VIDEOS = ["docs/assets/demo_overlay.mp4", "data/samples/demo_sample.mp4"]
+VIDEOS = ["docs/assets/demo_overlay.mp4", "docs/assets/dense_traffic_masked_40s.mp4",
+          "data/samples/demo_sample.mp4"]
 
 VIDEO_EXT = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
