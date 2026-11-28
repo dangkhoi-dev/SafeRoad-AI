@@ -53,6 +53,24 @@ const nPos = (x) => Object.entries(x.consensus_counts || {}).filter(([a]) => POS
 const REF_ALL_NORMAL = REVIEWS.length > 0 && REVIEWS.some(([, x]) => (x.n_reference_alerts || 0) > 0)
   && REVIEWS.every(([, x]) => (x.n_reference_conflicts_judged_normal || 0) === (x.n_reference_alerts || 0));
 const pct = (v) => (v == null ? '-' : `${Math.round(v * 100)}%`);
+// Kappa ba trạng thái: đạt / không đạt / không xác định. File cũ (chưa có
+// kappa_status) mà kappa null thì cũng là "không xác định", KHÔNG phải "đạt".
+const kappaTxt = (x) => {
+  const st = x.kappa_status || (x.kappa_5class == null ? (x.n_pairs_for_kappa ? 'undefined' : 'not_computed')
+    : (x.kappa_5class >= 0.6 ? 'pass' : 'fail'));
+  const c = x.raw_agreement_count || (x.raw_agreement != null && x.n_pairs_for_kappa
+    ? { num: Math.round(x.raw_agreement * x.n_pairs_for_kappa), den: x.n_pairs_for_kappa } : null);
+  const raw = c ? `đồng thuận thô ${c.num}/${c.den}` : '';
+  if (st === 'undefined') return `không xác định (${raw})`;
+  if (st === 'not_computed') return 'chưa tính';
+  return `${n(x.kappa_5class)} / ${n(x.kappa_conflict_vs_not)} (${st === 'pass' ? 'đạt' : 'không đạt'})`;
+};
+const MISS_VI = { not_reviewed: 'chưa rà toàn video', reviewed_none_found: 'đã rà, 0 ca', reviewed_found: 'đã rà, có ca' };
+const missTxt = (x) => {
+  const st = (x.miss_review || {}).status || (x.extra_missed == null ? 'not_reviewed'
+    : (x.extra_missed === 0 ? 'reviewed_none_found' : 'reviewed_found'));
+  return st === 'reviewed_found' ? `đã rà, thêm ${x.extra_missed} ca` : MISS_VI[st];
+};
 const V1 = J('data/outputs/archive_v1/evaluation.json');
 const V1R = J('data/outputs/archive_v1/results.json');
 const V1REAL = J('data/outputs/archive_v1/evaluation_real.json');
@@ -67,6 +85,8 @@ const N_TESTS = fs.readdirSync(path.join(ROOT, 'tests')).filter((f) => /^test_.*
 // ------------------------------------------------------------------------- //
 const n = (v, d = 3) => (v === null || v === undefined || Number.isNaN(v)) ? '-'
   : Number(v).toFixed(d).replace('.', ',');
+// F1 null = không xác định (TP = FP = FN = 0) - không in thành 0 hay "-".
+const f1t = (v, d = 3) => (v === null || v === undefined) ? 'không xác định' : n(v, d);
 const r = (x, d = 3) => (x && x.den !== undefined)
   ? `${n(x.value, d)} (${x.num}/${x.den})` : n(x, d);
 const FONT = 'Times New Roman';
@@ -180,7 +200,7 @@ children.push(P('Chỉ số chính trên tập mô phỏng, trước và sau c�
 const before = v1 ? [
   ['Precision', `${n(v1.precision)} (${v1.tp}/${v1.tp + v1.fp})`, r(MT.precision)],
   ['Recall', `${n(v1.recall)} (${v1.tp}/${v1.tp + v1.fn})`, r(MT.recall)],
-  ['F1', n(v1.f1), n(MT.f1)],
+  ['F1', f1t(v1.f1), f1t(MT.f1)],
   ['TTC MAE (s)', n(v1.ttc_mae), n(MT.ttc_mae)],
   ['PET MAE (s)', `${n(v1.pet_mae)} (hai định nghĩa khác nhau)`, `${n(PE.measured && PE.measured.mae)} (PET đo, n=${PE.measured ? PE.measured.n : 0})`],
   ['Sự kiện trên dashboard / trong đánh giá / được chấm', `${V1R ? V1R.summary.total_events : '-'} / ${V1.runtime.total_events} / ${v1.tp + v1.fp} (không giải thích)`, `${RC.rows.exported_to_results} / ${RC.rows.emitted} / ${RC.rows.scored} (đối soát ở mục 4.1)`],
@@ -292,13 +312,13 @@ children.push(P('Bản demo trực tuyến không còn là dashboard tính sẵn
 children.push(H2('2.6. Nhãn xung đột do người rà soát'));
 if (REVIEWS.length) {
   children.push(P('Hai thành viên gán nhãn độc lập theo protocol mục 8. Precision và Recall dưới đây tính so với nhãn đồng thuận của người, không phải so với cảnh báo tham chiếu.'));
-  children.push(T(['Tập', 'Ứng viên', 'Trùng nhãn', 'Kappa (5 lớp / có-không)', 'Nhãn đồng thuận', 'P', 'R', 'Báo nhầm/giờ', 'Bỏ sót/giờ'],
-    REVIEWS.map(([k, x]) => [REVIEW_VI[k] || k, x.n_candidates, pct(x.raw_agreement),
-      `${n(x.kappa_5class)} / ${n(x.kappa_conflict_vs_not)}`,
+  children.push(T(['Tập', 'Ứng viên', 'Kappa (5 lớp / có-không)', 'Nhãn đồng thuận', 'P', 'R toàn video', 'Rà bỏ sót', 'Báo nhầm/giờ', 'Bỏ sót/giờ'],
+    REVIEWS.map(([k, x]) => [REVIEW_VI[k] || k, x.n_candidates, kappaTxt(x),
       Object.entries(x.consensus_counts || {}).map(([a, b]) => `${a} ${b}`).join(', ') || '-',
-      r(x.precision), r(x.recall), n(x.false_alarms_per_hour, 1), n(x.misses_per_hour, 1)]),
-    [1.7, 0.6, 0.8, 1.0, 1.3, 0.95, 0.85, 0.8, 0.8]));
-  children.push(Cap(`Bảng 1d. Cảnh báo so với nhãn xung đột do ${Math.max(...REVIEWS.map(([, x]) => x.n_reviewers))} người rà soát độc lập (scripts/score_reviews.py), gán trên các cảnh báo của bản trước cổng cùng làn (mục 2.7). Ứng viên bất đồng hoặc "unclear" không vào mẫu số. Kappa "-" là không xác định: cả hai người chỉ dùng một nhãn, khi đó đọc cột trùng nhãn. Bỏ sót/giờ "-" là tập chưa được xem lại toàn bộ video để đếm bỏ sót.`));
+      r(x.precision), x.recall == null ? 'chưa tính' : (!x.recall.den ? 'chưa đo được (0 sự kiện thật)' : r(x.recall)), missTxt(x),
+      n(x.false_alarms_per_hour, 1), n(x.misses_per_hour, 1)]),
+    [1.5, 0.6, 1.4, 1.1, 0.9, 0.85, 0.9, 0.75, 0.75]));
+  children.push(Cap(`Bảng 1d. Cảnh báo so với nhãn xung đột do ${Math.max(...REVIEWS.map(([, x]) => x.n_reviewers))} người rà soát độc lập (scripts/score_reviews.py), gán trên các cảnh báo của bản trước cổng cùng làn (mục 2.7). Ứng viên bất đồng hoặc "unclear" không vào mẫu số. Kappa "không xác định": cả hai người chỉ dùng một nhãn, nên không kiểm được ngưỡng κ ≥ 0,6 - đây KHÔNG phải trạng thái đạt. Recall toàn video và bỏ sót/giờ chỉ có khi tập đã được rà toàn video.`));
   const H = RV.street_heldout;
   if (H && H.precision && H.precision.den > 0) {
     const fa = n(H.false_alarms_per_hour, 1);
@@ -409,11 +429,11 @@ children.push(B('Lối đi bộ không bao giờ chạm vòng vạch dừng 9 m 
 children.push(P(`Tỉ lệ xe bị bỏ ở điểm vào (${n(SC.n_dropped_at_entry / SC.n_scheduled * 100, 0)}%) và số vụ va chạm cho thấy kịch bản này là bài kiểm tra căng thẳng, dày đặc hơn giao lộ thật nhiều lần. Con số được báo cáo nguyên trạng thay vì chỉnh tham số cho đẹp.`));
 
 children.push(H2('4.4. Ablation bỏ từng khối trên cùng mẫu'));
-const abRow = (x) => [x.label, r(x.precision), r(x.recall), n(x.f1), x.ttc_mae === null ? '-' : n(x.ttc_mae), x.n_emitted, x.n_ignored_outside];
+const abRow = (x) => [x.label, r(x.precision), r(x.recall), f1t(x.f1), x.ttc_mae === null ? '-' : n(x.ttc_mae), x.n_emitted, x.n_ignored_outside];
 children.push(T(['Cấu hình', 'Precision', 'Recall', 'F1', 'TTC MAE (s)', 'Phát ra', 'Ngoài vùng'], LOO.map(abRow), [2.6, 1.4, 1.4, 0.7, 0.9, 0.8, 0.9]));
 children.push(Cap('Bảng 4. Mỗi dòng chỉ khác bản đầy đủ đúng một khối; cùng bbox gốc, cùng seed nhiễu, cùng vùng đánh giá, cùng hàm chấm.'));
 const mp = row('-measured_pet');
-if (mp.f1 !== undefined) children.push(P(`Đóng góp riêng của PET đo (so với hành vi PET của bản cũ): F1 ${n(mp.f1)} → ${n(row('full').f1)}, Precision ${r(mp.precision)} → ${r(row('full').precision)} với Recall không đổi - các episode chỉ dựa vào PET ngoại suy mà thực tế xe sau đã nhường bị loại.`));
+if (mp.f1 !== undefined) children.push(P(`Đóng góp riêng của PET đo (so với hành vi PET của bản cũ): F1 ${f1t(mp.f1)} → ${f1t(row('full').f1)}, Precision ${r(mp.precision)} → ${r(row('full').precision)} với Recall không đổi - các episode chỉ dựa vào PET ngoại suy mà thực tế xe sau đã nhường bị loại.`));
 const lg = row('-lane_gate');
 if (lg.f1 !== undefined) {
   const same = lg.recall.num === row('full').recall.num && lg.precision.den === row('full').precision.den;
@@ -428,7 +448,7 @@ if (GRID) {
   children.push(H2('4.6. Nhiều mật độ, góc camera và điều kiện ánh sáng'));
   children.push(P(`Lưới ${GRID.cells.length} ô: 3 mật độ (${Object.entries(GRID.params.densities).map(([k, v]) => `${k} ${n(v, 1)} xe/s`).join(', ')}) × 3 vị trí camera (cao 18 m nhìn dọc trục; cột thấp 10 m; đặt ở góc nhìn chéo 45°) × 3 hồ sơ detector đại diện cho ánh sáng (ngày: nhiễu 1,5 px, bỏ sót 3%; chạng vạng: 3 px, 10%; đêm/mưa: 5 px, 25%). Mỗi ô chạy bản đầy đủ, baseline và bản PET cũ trên cùng kịch bản ${GRID.params.duration} s.`));
   children.push(T(['Mật độ', 'Camera', 'Ánh sáng', 'Nhãn', 'F1 đầy đủ', 'F1 baseline', 'F1 PET cũ', 'P đầy đủ', 'R đầy đủ'],
-    GRID.cells.map((c) => [c.density, c.camera, c.light, c.n_gt, n(c.full.f1), n(c.baseline.f1), n(c.old_pet.f1), r(c.full.precision), r(c.full.recall)]),
+    GRID.cells.map((c) => [c.density, c.camera, c.light, c.n_gt, f1t(c.full.f1), f1t(c.baseline.f1), f1t(c.old_pet.f1), r(c.full.precision), r(c.full.recall)]),
     [0.7, 0.9, 1.2, 0.5, 0.8, 0.8, 0.8, 1.3, 1.3]));
   const gridGate = (((GRID.reproducibility || {}).config || {}).conflict || {}).same_lane_gate;
   const lgr = row('-lane_gate'), fr = row('full');
@@ -438,7 +458,7 @@ if (GRID) {
 }
 children.push(H2('4.7. Độ bền trước nhiễu detector'));
 children.push(T(['Nhiễu bbox (px)', 'Precision', 'Recall', 'F1', 'TTC MAE (s)', 'PET MAE (s)', 'IDF1', 'Đổi ID'],
-  EV.noise_sweep.map((x) => [n(x.noise_px, 1), r(x.precision), r(x.recall), n(x.f1), n(x.ttc_mae), n(x.pet_final_mae), n(x.idf1), x.id_switches]),
+  EV.noise_sweep.map((x) => [n(x.noise_px, 1), r(x.precision), r(x.recall), f1t(x.f1), n(x.ttc_mae), n(x.pet_final_mae), n(x.idf1), x.id_switches]),
   [1, 1.4, 1.4, 0.7, 0.9, 0.9, 0.7, 0.7]));
 children.push(P(`Về ID switch: chỉ số đếm mỗi lần một chiếc xe thật được gán cho một track khác so với khung trước, kể cả khi track cũ được nối lại sau che khuất, nên vẫn có ${M.tracking.id_switches} lần đổi ID dù IDF1 = ${n(M.tracking.idf1)} (độ phân mảnh trung bình ${n(M.tracking.fragmentation, 2)} đoạn/xe). Một lần đổi ID trong lúc hai xe đang tiến sát nhau sẽ cắt đứt episode; đây là lý do kết quả cần người rà soát trước khi dùng.`));
 

@@ -98,9 +98,12 @@ privacy:
   blur_faces: true
   blur_plates: true
   blur_kernel: 31
-  face_ratio: 0.28
+  face_ratio: 0.22
   plate_band:
-  - 0.55
-  - 0.95
+  - 0.45
+  - 0.98
+  # Video mô phỏng không có người/biển số thật => cho phép xuất overlay không che.
+  # TUYỆT ĐỐI không bật cờ này cho video thật.
+  allow_unblurred_output: true
 db_path: data/outputs/saferoad.db
 output_dir: data/outputs

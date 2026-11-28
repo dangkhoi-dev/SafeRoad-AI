@@ -1,0 +1,91 @@
+{
+  "scene": {
+    "duration_s": 20.0,
+    "fps": 30,
+    "frames": 600,
+    "seed": 37,
+    "resolution": [
+      1280,
+      720
+    ],
+    "note": "Cảnh mô phỏng, biển số/khuôn mặt giả; nhãn vùng nhạy cảm chính xác."
+  },
+  "detector_faults": {
+    "ok": 554,
+    "outage": 15,
+    "crash": 1,
+    "dark": 30
+  },
+  "leak_threshold": 0.35,
+  "v2_0": {
+    "regions": 9448,
+    "leaked_regions": 4376,
+    "leak_rate_regions": 0.4632,
+    "leaked_frames": 532,
+    "leak_rate_frames": 0.8867,
+    "mean_masked_area": 0.0079,
+    "full_frame_frames": 0,
+    "mean_object_visible": 0.761,
+    "area_weighted_object_visible": 0.7601,
+    "anchor_visible_rate": 0.7806,
+    "trajectory_observable_rate": 0.9228
+  },
+  "v2_1_with_site_zones": {
+    "regions": 9448,
+    "leaked_regions": 18,
+    "leak_rate_regions": 0.0019,
+    "leaked_frames": 17,
+    "leak_rate_frames": 0.0283,
+    "mean_masked_area": 0.5023,
+    "full_frame_frames": 72,
+    "mean_object_visible": 0.0265,
+    "area_weighted_object_visible": 0.0522,
+    "anchor_visible_rate": 0.0218,
+    "trajectory_observable_rate": 0.7271
+  },
+  "v2_1_no_zones": {
+    "regions": 9448,
+    "leaked_regions": 22,
+    "leak_rate_regions": 0.0023,
+    "leaked_frames": 20,
+    "leak_rate_frames": 0.0333,
+    "mean_masked_area": 0.2329,
+    "full_frame_frames": 72,
+    "mean_object_visible": 0.0302,
+    "area_weighted_object_visible": 0.0566,
+    "anchor_visible_rate": 0.0233,
+    "trajectory_observable_rate": 0.7452
+  },
+  "v2_2_default": {
+    "regions": 9448,
+    "leaked_regions": 0,
+    "leak_rate_regions": 0.0,
+    "leaked_frames": 0,
+    "leak_rate_frames": 0.0,
+    "mean_masked_area": 0.0652,
+    "full_frame_frames": 8,
+    "mean_object_visible": 0.0956,
+    "area_weighted_object_visible": 0.0973,
+    "anchor_visible_rate": 0.0822,
+    "trajectory_observable_rate": 0.9053
+  },
+  "v2_2_stats": {
+    "frames": 600,
+    "faces_blurred": 3200,
+    "plates_blurred": 3761,
+    "held_regions": 11100,
+    "motion_regions": 121,
+    "zone_regions": 0,
+    "secondary_regions": 0,
+    "detector_errors": 1,
+    "dropout_events": 11,
+    "fallback_frames": 8,
+    "dropped_frames": 0,
+    "fallback_reasons": {
+      "light_change": 2,
+      "fallback_hold": 6
+    },
+    "mean_blurred_area": 0.0652
+  },
+  "metrics_note": "mean_masked_area: tỉ lệ diện tích khung bị che (trung bình); mean_object_visible: tỉ lệ diện tích bbox đối tượng còn nhìn thấy (trung bình theo đối tượng - xe nhỏ ở xa kéo số này xuống vì vùng che có cạnh tối thiểu); area_weighted_object_visible: như trên nhưng tính theo diện tích; anchor_visible_rate: tỉ lệ điểm tiếp đất (đáy giữa bbox) không bị che; trajectory_observable_rate: tỉ lệ (đối tượng, frame) mà trên video ĐÃ CHE đối tượng vẫn hiện thành khối khác nền đúng vị trí (vùng khảm giữ màu trung bình) - tức người xem vẫn theo dõi được quỹ đạo."
+}

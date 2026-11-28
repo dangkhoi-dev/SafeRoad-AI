@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 import shutil
 import subprocess
 import threading
 import time
-import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -63,6 +63,8 @@ class Job:
     out_dir: str = ""
     error: str = ""
     summary: dict[str, Any] = field(default_factory=dict)
+    #: True nếu ``source`` là file người dùng tải lên => xoá ngay sau khi xử lý.
+    owned_upload: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -89,25 +91,89 @@ class JobManager:
         self.jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
         self._busy = False
+        self.job_ttl_hours = 24.0
+        #: File tải lên nằm ở đây (KHÔNG ở /tmp) để ``saferoad purge`` quét được.
+        self.incoming_dir = self.work_dir / "incoming"
+        self.incoming_ttl_hours = 1.0
+        # Upload sót từ lần chạy trước (máy chủ bị kill -9 giữa lúc nhận/xử lý file):
+        # không job nào trong bộ nhớ còn giữ nó => xoá ngay khi khởi động.
+        shutil.rmtree(self.incoming_dir, ignore_errors=True)
+        self.incoming_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------ #
-    def submit(self, video_path: str | Path, preset: str = "uncalibrated") -> Job:
+    def check_ready(self, preset: str) -> None:
+        """Kiểm tra TRƯỚC khi chép file tải lên: preset hợp lệ và máy đang rảnh."""
         if preset not in PRESETS:
             raise ValueError(f"Cấu hình không hợp lệ: {preset}")
-        with self._lock:
-            if self._busy:
-                raise RuntimeError("Đang có một video khác được xử lý, thử lại sau ít phút.")
-            self._busy = True
-        jid = uuid.uuid4().hex[:10]
-        job = Job(job_id=jid, source=str(video_path), preset=preset,
-                  out_dir=str(self.work_dir / jid))
-        Path(job.out_dir).mkdir(parents=True, exist_ok=True)
-        self.jobs[jid] = job
-        threading.Thread(target=self._run, args=(job,), daemon=True).start()
+        if self._busy:
+            raise RuntimeError("Đang có một video khác được xử lý, thử lại sau ít phút.")
+
+    def new_upload_path(self, suffix: str) -> Path:
+        """Đường dẫn file tải lên: tên ngẫu nhiên 128 bit trong ``incoming/``."""
+        self.incoming_dir.mkdir(parents=True, exist_ok=True)
+        return self.incoming_dir / f"{secrets.token_hex(16)}{suffix}"
+
+    # ------------------------------------------------------------------ #
+    def submit(self, video_path: str | Path, preset: str = "uncalibrated",
+               owned_upload: bool = False) -> Job:
+        """Đưa video vào hàng đợi. ``owned_upload=True``: file thuộc về job - mọi nhánh
+        lỗi (preset sai, máy bận, không tạo được job) đều xoá file NGAY tại đây."""
+        try:
+            if preset not in PRESETS:
+                raise ValueError(f"Cấu hình không hợp lệ: {preset}")
+            with self._lock:
+                if self._busy:
+                    raise RuntimeError("Đang có một video khác được xử lý, thử lại sau ít phút.")
+                self._busy = True
+        except BaseException:
+            if owned_upload:
+                Path(video_path).unlink(missing_ok=True)
+            raise
+        try:
+            jid = secrets.token_hex(16)                 # 128 bit, không đoán được
+            self.purge_expired()
+            job = Job(job_id=jid, source=str(video_path), preset=preset,
+                      out_dir=str(self.work_dir / jid), owned_upload=owned_upload)
+            Path(job.out_dir).mkdir(parents=True, exist_ok=True)
+            self.jobs[jid] = job
+            threading.Thread(target=self._run, args=(job,), daemon=True).start()
+        except BaseException:
+            with self._lock:
+                self._busy = False
+            if owned_upload:
+                Path(video_path).unlink(missing_ok=True)
+            raise
         return job
 
     def get(self, job_id: str) -> Job | None:
         return self.jobs.get(job_id)
+
+    def purge_expired(self, now: float | None = None) -> list[str]:
+        """Xoá kết quả job quá ``job_ttl_hours`` (mặc định 24 giờ)."""
+        now = time.time() if now is None else now
+        gone: list[str] = []
+        for jid, job in list(self.jobs.items()):
+            if job.state in ("done", "error") and now - job.created > self.job_ttl_hours * 3600:
+                shutil.rmtree(job.out_dir, ignore_errors=True)
+                del self.jobs[jid]
+                gone.append(jid)
+        # Thư mục job còn sót từ lần chạy máy chủ trước (không còn trong bộ nhớ).
+        for d in self.work_dir.iterdir() if self.work_dir.exists() else []:
+            if d == self.incoming_dir:
+                continue
+            if d.is_dir() and d.name not in self.jobs and \
+                    now - d.stat().st_mtime > self.job_ttl_hours * 3600:
+                shutil.rmtree(d, ignore_errors=True)
+                gone.append(d.name)
+        # File tải lên mồ côi (không job nào đang dùng) quá incoming_ttl_hours.
+        active = {Path(j.source).resolve() for j in self.jobs.values()
+                  if j.owned_upload and j.state in ("queued", "running")}
+        for f in self.incoming_dir.iterdir() if self.incoming_dir.exists() else []:
+            if f.resolve() not in active and \
+                    now - f.stat().st_mtime > self.incoming_ttl_hours * 3600:
+                f.unlink(missing_ok=True)
+                gone.append(f"incoming/{f.name}")
+        return gone
 
     # ------------------------------------------------------------------ #
     def _run(self, job: Job) -> None:
@@ -121,6 +187,7 @@ class JobManager:
             fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
             n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
             w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
             cap.release()
             max_frames = int(self.max_seconds * fps)
             job.total = min(n, max_frames) if n > 0 else max_frames
@@ -133,6 +200,11 @@ class JobManager:
             cfg.video.overlay_path = str(Path(job.out_dir) / "overlay_raw.mp4")
             cfg.output_dir = job.out_dir
             cfg.db_path = str(Path(job.out_dir) / "saferoad.db")
+            # Video người dùng tải lên là video thật: luôn ẩn danh fail-safe,
+            # bất kể preset ghi gì.
+            cfg.privacy.enabled = True
+            cfg.privacy.mode = "failsafe"
+            cfg.privacy.allow_unblurred_output = False
             weights = self.root / cfg.detection.weights
             if not weights.exists():
                 # Trọng số tinh chỉnh chưa được tải về - dùng YOLO11n gốc.
@@ -142,8 +214,9 @@ class JobManager:
             # Video tải lên có độ phân giải khác video hiệu chuẩn thì homography
             # theo pixel không còn đúng - quay về xấp xỉ và báo rõ.
             if PRESETS[job.preset]["calibrated"]:
-                ref_w = 1920 if job.preset == "street" else w
-                if w != ref_w:
+                fs = list(cfg.homography.frame_size or [])
+                ref = (int(fs[0]), int(fs[1])) if fs else (w, h)
+                if (w, h) != ref:
                     cfg.homography.image_points = []
                     cfg.homography.world_points = []
                     cfg.conflict.analysis_region_px = []
@@ -162,7 +235,14 @@ class JobManager:
             result = pipe.run(progress_every=0)
             Pipeline.export_json(result, Path(job.out_dir) / "results.json", cfg)
             job.message = "Đang chuyển mã video cho trình duyệt"
-            self._transcode(Path(cfg.video.overlay_path), Path(job.out_dir) / "overlay.mp4")
+            final = Path(job.out_dir) / "overlay.mp4"
+            self._transcode(Path(cfg.video.overlay_path), final)
+            if final.exists() and result.privacy is not None:
+                from ..privacy.anonymize import write_marker
+                write_marker(final, cfg.privacy, result.privacy)
+            # Bản trung gian không cần nữa.
+            Path(cfg.video.overlay_path).unlink(missing_ok=True)
+            Path(str(cfg.video.overlay_path) + ".privacy.json").unlink(missing_ok=True)
             s = result.summary()
             job.summary = {
                 "n_frames": s["n_frames"], "n_tracks": s["n_tracks"],
@@ -177,7 +257,14 @@ class JobManager:
             job.state = "error"
             job.error = str(exc)
             job.message = "Lỗi"
+            # Không để lại sản phẩm dở dang (video/JSON) dưới thư mục job lỗi.
+            for name in ("overlay_raw.mp4", "overlay_raw.mp4.privacy.json", "overlay.mp4",
+                         "overlay.mp4.privacy.json", "results.json"):
+                (Path(job.out_dir) / name).unlink(missing_ok=True)
         finally:
+            # Tối thiểu hoá lưu trữ: video gốc tải lên bị xoá NGAY, thành công hay lỗi.
+            if job.owned_upload:
+                Path(job.source).unlink(missing_ok=True)
             with self._lock:
                 self._busy = False
 
@@ -213,6 +300,31 @@ class JobManager:
     def presets() -> list[dict[str, Any]]:
         return [{"key": k, "label": v["label"], "calibrated": v["calibrated"]}
                 for k, v in PRESETS.items()]
+
+
+class UploadTooLarge(Exception):
+    """File tải lên vượt giới hạn dung lượng."""
+
+
+async def save_upload(file, dest: Path, max_bytes: float) -> int:
+    """Chép file tải lên vào ``dest`` theo từng khối 1 MB.
+
+    Vượt ``max_bytes`` (``UploadTooLarge``), người dùng ngắt kết nối, request bị huỷ
+    (``CancelledError``) hay bất kỳ lỗi nào khác: phần đã ghi bị xoá trước khi lỗi
+    được ném tiếp - không để lại byte nào của video gốc trên đĩa.
+    """
+    size = 0
+    try:
+        with open(dest, "wb") as fh:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > max_bytes:
+                    raise UploadTooLarge(f"File quá {max_bytes / (1 << 20):.0f} MB")
+                fh.write(chunk)
+    except BaseException:
+        Path(dest).unlink(missing_ok=True)
+        raise
+    return size
 
 
 def write_json(path: Path, obj: Any) -> None:

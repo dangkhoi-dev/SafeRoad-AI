@@ -1,0 +1,11 @@
+# Khoá CÔNG KHAI (Ed25519) được tin để kiểm chữ ký dấu .privacy.json.
+# Không chứa bí mật - commit và deploy được. Gỡ một khoá: xoá mục đó
+# hoặc thêm 'revoked: true'; mọi dấu ký bằng khoá đó hết hợp lệ ngay.
+trusted_keys:
+- id: 22be155d2008dc54
+  public_key: 52fa93a15ca90f1dd02c1cd1606dfe6cb3306137db4f3ff4dc1af3bd112d7b42
+  owner: Claude - khoá phát hành v2.3 (chỉ ký 3 video mô phỏng trong docs/assets)
+  added: '2026-11-28'
+  note: 'Ký 3 video mô phỏng docs/assets ngày 28/11/2026. Khoá bí mật không giao cho
+    ai và sẽ huỷ sau khi chép xong; nhóm tạo khoá riêng bằng ''saferoad marker init'',
+    có thể gỡ khoá này (đặt cờ revoked) sau khi ký lại bằng khoá của nhóm.'

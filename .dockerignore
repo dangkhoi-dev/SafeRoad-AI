@@ -1,17 +1,32 @@
-.git
+# Danh sách CHO PHÉP (F9, v2.3): loại hết, chỉ mở đúng file máy chủ demo cần.
+# Trước đây là danh sách cấm, nên configs/access_users.json, nhật ký *.jsonl, nhãn
+# rà soát và ảnh đường phố thật trong docs/assets đều lọt vào image.
+# Danh sách này phải khớp scripts/deploy_bundle.py (tests/test_deploy_bundle.py kiểm).
+*
+
+!Dockerfile
+!pyproject.toml
+!README.md
+!src/
+!scripts/download_assets.py
+!configs/*.yaml
+!models/.gitkeep
+!models/behavior_clf.joblib
+!models/saferoad_street_yolo11n.pt
+!data/samples/.gitkeep
+!data/outputs/results.json
+!data/outputs/evaluation*.json
+!data/outputs/calibration_street.json
+# Video chỉ được phát khi có dấu .privacy.json hợp lệ (máy chủ kiểm lại lúc chạy).
+!docs/assets/demo_overlay.mp4
+!docs/assets/demo_overlay.mp4.privacy.json
+!data/samples/demo_sample.mp4
+!data/samples/demo_sample.mp4.privacy.json
+
+# Dù khớp dòng mở ở trên, các file này không bao giờ vào image.
 **/__pycache__
-*.pyc
-build
-site
-notebooks
-tests
-data/raw
-data/processed
-data/jobs
-data/yolo_street
-data/outputs/*.mp4
-data/outputs/*.db
-data/outputs/*.db-wal
-data/outputs/*.db-shm
-data/samples/*.pkl
-data/samples/synthetic_intersection.mp4
+**/*.pyc
+**/*.egg-info
+**/*.jsonl
+**/*.key
+configs/access_users*.json

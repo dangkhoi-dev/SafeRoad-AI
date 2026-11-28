@@ -1,14 +1,17 @@
 """Đẩy bản demo chạy thật lên Hugging Face Spaces (SDK Docker, CPU miễn phí).
 
     python scripts/deploy_hf_space.py --space <tên_tài_khoản_hf>/saferoad-ai
+    python scripts/deploy_hf_space.py --space ... --public   # chỉ khi gói toàn video mô phỏng
 
 Cần một token quyền Write (https://huggingface.co/settings/tokens) trong biến
 môi trường HF_TOKEN. Nếu Space chưa có, script tự tạo (SDK Docker, CPU basic,
-Public) rồi đẩy mã lên; Space tự dựng image trong vài phút.
+**Private** - từ v2.3) rồi đẩy mã lên; Space tự dựng image trong vài phút.
 
-Script chỉ chép những gì máy chủ demo cần: mã nguồn, cấu hình, model hành vi,
-kết quả JSON, video minh hoạ và (nếu có) video mẫu ``data/samples/demo_sample.mp4``.
-Dữ liệu thô và trọng số YOLO không được đẩy lên - Docker tự tải YOLO khi dựng.
+Space công khai = kho git công khai: ai cũng tải được mọi file trong đó. Vì vậy
+gói chỉ gồm danh sách file cho phép (``scripts/deploy_bundle.py``), video phải có
+dấu ``.privacy.json`` hợp lệ, và ``--public`` chỉ nhận video mô phỏng. Gói được
+quét lại trước khi đẩy; còn vấn đề nào là dừng.
+Dữ liệu thô, nhãn rà soát, nhật ký, file người dùng và khoá ký không bao giờ vào gói.
 """
 
 from __future__ import annotations
@@ -43,12 +46,8 @@ máy chủ chạy YOLO11n → ByteTrack → quỹ đạo mặt đất → TTC/PE
 hiển thị kết quả ngay trên dashboard. Mã nguồn: https://github.com/dangkhoi-dev/SafeRoad-AI
 """
 
-INCLUDE = [
-    "Dockerfile", ".dockerignore", "pyproject.toml", "src", "configs",
-    "scripts/download_assets.py", "models/behavior_clf.joblib", "models/.gitkeep",
-    "models/saferoad_street_yolo11n.pt",
-    "docs/assets",
-]
+sys.path.insert(0, str(ROOT / "scripts"))
+from deploy_bundle import build_bundle, scan_bundle  # noqa: E402
 
 
 def run(cmd: list[str], cwd: Path) -> None:
@@ -73,21 +72,21 @@ def _api(method: str, path: str, token: str, body: dict | None = None) -> tuple[
             return e.code, {}
 
 
-def ensure_space(space: str, token: str) -> None:
-    """Tạo Space (Docker, Public) nếu chưa có."""
+def ensure_space(space: str, token: str, private: bool = True) -> None:
+    """Tạo Space (Docker, mặc định Private) nếu chưa có."""
     owner, name = space.split("/", 1)
     code, me = _api("GET", "whoami-v2", token)
     if code != 200:
         sys.exit(f"Token không hợp lệ (HTTP {code}). Tạo token quyền Write ở "
                  "https://huggingface.co/settings/tokens")
-    body = {"type": "space", "name": name, "sdk": "docker", "private": False}
+    body = {"type": "space", "name": name, "sdk": "docker", "private": private}
     if owner != me.get("name"):
         body["organization"] = owner
     code, res = _api("POST", "repos/create", token, body)
     if code in (200, 201):
         print(f"  ✓ Đã tạo Space {space}")
     elif code == 409:
-        print(f"  ✓ Space {space} đã có")
+        print(f"  ✓ Space {space} đã có - kiểm tra chế độ Public/Private trong Settings của Space")
     else:
         sys.exit(f"Không tạo được Space (HTTP {code}): {res.get('error', res)}")
 
@@ -103,14 +102,26 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--space", required=True, help="vd. dangkhoi-dev/saferoad-ai")
     ap.add_argument("--workdir", default=str(ROOT / "build" / "hf_space"))
+    ap.add_argument("--public", action="store_true",
+                    help="tạo Space công khai; gói khi đó chỉ nhận video MÔ PHỎNG có dấu hợp lệ")
     args = ap.parse_args()
 
     work = Path(args.workdir)
     token = os.environ.get("HF_TOKEN", "")
     if "/" not in args.space:
         sys.exit("--space phải có dạng <tài_khoản>/<tên_space>")
+    # Dựng và quét gói TRƯỚC khi chạm tới mạng: có vấn đề thì dừng ngay.
+    stage = work.with_name(work.name + "_stage")
+    rep = build_bundle(ROOT, stage, public=args.public)
+    for rel, why in rep.skipped:
+        print(f"  - bỏ {rel}: {why}")
+    problems = scan_bundle(stage, public=args.public)
+    if problems:
+        sys.exit("Gói deploy còn vấn đề, không đẩy:\n  " + "\n  ".join(problems))
+    print(f"  ✓ Gói sạch: {len(rep.included)} mục, chế độ "
+          f"{'CÔNG KHAI' if args.public else 'riêng tư'}")
     if token:
-        ensure_space(args.space, token)
+        ensure_space(args.space, token, private=not args.public)
     else:
         print("  (chưa đặt HF_TOKEN - Space phải có sẵn, git sẽ hỏi mật khẩu: dán token)")
     user = args.space.split("/")[0]
@@ -120,34 +131,15 @@ def main() -> int:
         work.parent.mkdir(parents=True, exist_ok=True)
         run(["git", "clone", url, str(work)], ROOT)
 
-    # Xoá nội dung cũ (trừ .git) rồi chép bản mới.
+    # Xoá nội dung cũ (trừ .git) rồi chép gói đã quét.
     for p in work.iterdir():
         if p.name == ".git":
             continue
         shutil.rmtree(p) if p.is_dir() else p.unlink()
-    for rel in INCLUDE:
-        src = ROOT / rel
-        if not src.exists():
-            continue
-        dst = work / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_dir():
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns(
-                "__pycache__", "*.pyc", "*.egg-info"))
-        else:
-            shutil.copy2(src, dst)
-    out = work / "data" / "outputs"
-    out.mkdir(parents=True, exist_ok=True)
-    for js in (ROOT / "data" / "outputs").glob("*.json"):
-        shutil.copy2(js, out / js.name)
-    for csv in (ROOT / "data" / "outputs").glob("review_candidates_*.csv"):
-        shutil.copy2(csv, out / csv.name)
-    samples = work / "data" / "samples"
-    samples.mkdir(parents=True, exist_ok=True)
-    (samples / ".gitkeep").write_text("", encoding="utf-8")
-    sample = ROOT / "data" / "samples" / "demo_sample.mp4"
-    if sample.exists():
-        shutil.copy2(sample, samples / sample.name)
+    for p in stage.iterdir():
+        dst = work / p.name
+        shutil.copytree(p, dst) if p.is_dir() else shutil.copy2(p, dst)
+    shutil.rmtree(stage, ignore_errors=True)
     (work / "README.md").write_text(FRONT_MATTER, encoding="utf-8")
     # Hugging Face từ chối file nhị phân không qua LFS, kể cả ảnh nhỏ.
     (work / ".gitattributes").write_text(

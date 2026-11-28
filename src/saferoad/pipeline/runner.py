@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,6 +58,12 @@ class PipelineResult:
     homography_error: float | None = None
     #: Đối soát luồng sự kiện: episode mở / bị loại ở cổng nào / gộp / phát ra.
     funnel: dict = field(default_factory=dict)
+    #: Thống kê ẩn danh (số vùng che, số frame fallback...) - None nếu tắt.
+    privacy: dict | None = None
+    #: Số frame / tổng thời gian chạy (gồm đọc + giải mã video).
+    wall_fps: float = 0.0
+    #: Trung vị thời gian đọc + giải mã một frame (ms) - KHÔNG nằm trong processing_fps.
+    decode_ms_median: float = 0.0
 
     @property
     def severe_events(self) -> list[ConflictEvent]:
@@ -80,6 +87,11 @@ class PipelineResult:
             "frame_latency_median_ms": round(self.frame_latency_median_ms, 2),
             "frame_latency_p95_ms": round(self.frame_latency_p95_ms, 2),
             "wall_seconds": round(self.wall_seconds, 2),
+            # processing_fps = 1000 / trung vị độ trễ xử lý một frame (detect →
+            # overlay), KHÔNG gồm giải mã video. wall_fps = số frame / tổng thời
+            # gian chạy, gồm cả giải mã và mọi lúc chờ: đây mới là tốc độ đầu-cuối.
+            "wall_fps": round(self.wall_fps, 2),
+            "decode_ms_median": round(self.decode_ms_median, 2),
             "total_events": len(self.events),
             "severe_events": len(self.severe_events),
             "avg_risk_score": self.avg_risk,
@@ -90,7 +102,33 @@ class PipelineResult:
             "homography_error_m": self.homography_error,
             "detector": self.detector,
             "event_funnel": self.funnel,
+            "privacy": self.privacy,
         }
+
+
+def check_calibration_frame(homo_cfg, width: int, height: int) -> None:
+    """Từ chối chạy khi homography không khớp video (sai lặng lẽ là tệ nhất).
+
+    * ``homography.frame_size`` có giá trị mà khác kích thước video => lỗi.
+    * Không có ``frame_size``: chỉ cảnh báo nếu phần lớn điểm mốc nằm ngoài khung
+      hình. Không báo lỗi vì điểm mốc nằm ngoài ảnh có thể hợp lệ (ví dụ camera
+      mô phỏng chọn góc mặt đất ngoài vùng nhìn thấy).
+    """
+    if not homo_cfg.image_points or width <= 0 or height <= 0:
+        return
+    fs = list(getattr(homo_cfg, "frame_size", []) or [])
+    if fs and (int(fs[0]), int(fs[1])) != (width, height):
+        raise ValueError(
+            f"Video {width}x{height} khác độ phân giải lúc hiệu chuẩn {fs[0]}x{fs[1]}: "
+            "homography theo pixel sẽ sai. Dùng đúng video/camera đã hiệu chuẩn, "
+            "hiệu chuẩn lại (saferoad calibrate), hoặc xoá mục homography để chạy chế độ xấp xỉ."
+        )
+    outside = [p for p in homo_cfg.image_points
+               if not (0 <= p[0] <= width and 0 <= p[1] <= height)]
+    if not fs and len(outside) * 2 > len(homo_cfg.image_points):
+        log.warning("%d/%d điểm hiệu chuẩn nằm ngoài khung %dx%d - kiểm tra cấu hình có đúng "
+                    "camera này không (nên khai báo homography.frame_size).",
+                    len(outside), len(homo_cfg.image_points), width, height)
 
 
 class Pipeline:
@@ -151,6 +189,11 @@ class Pipeline:
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         n_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         log.info("Video %s: %dx%d @ %.2f FPS, %d frames", video_path, width, height, fps, n_total)
+        if not math.isfinite(fps) or fps <= 0:
+            cap.release()
+            raise ValueError(f"Video {video_path}: FPS không hợp lệ ({fps}). "
+                             "Đặt video.fps_override trong cấu hình.")
+        check_calibration_frame(cfg.homography, width, height)
 
         # --- Khởi tạo các khối ------------------------------------------ #
         if self.detector is None:
@@ -169,7 +212,25 @@ class Pipeline:
         scorer = RiskScorer(cfg.risk)
         conflicts = ConflictDetector(cfg.conflict)
         behavior = BehaviorClassifier(cfg.behavior)
+        # Mọi video ghi ra đĩa đều phải đã ẩn danh, trừ khi cấu hình nói rõ đây là
+        # dữ liệu mô phỏng (allow_unblurred_output) - tránh quên bật --anonymize.
+        # Cờ allow_unblurred_output chỉ có hiệu lực khi (1) detector là ReplayDetector
+        # (bbox dựng sẵn từ trình mô phỏng) VÀ (2) video nguồn mang dấu mô phỏng có chữ
+        # ký do trình mô phỏng ghi (F8). Thiếu một trong hai => coi là video thật => ẩn danh.
+        from ..detection.detector import ReplayDetector
+        from ..privacy.anonymize import is_synthetic
+        synthetic_ok = bool(cfg.privacy.allow_unblurred_output
+                            and isinstance(self.detector, ReplayDetector)
+                            and isinstance(video_path, (str, Path))
+                            and is_synthetic(video_path))
+        if cfg.video.write_overlay and not cfg.privacy.enabled:
+            if synthetic_ok:
+                log.info("Xuất overlay KHÔNG ẩn danh (allow_unblurred_output - dữ liệu mô phỏng)")
+            else:
+                log.warning("Có ghi video overlay => tự bật ẩn danh (privacy.enabled=true)")
+                cfg.privacy.enabled = True
         anonymizer = Anonymizer(cfg.privacy)
+        self.anonymizer = anonymizer
 
         risk_map = RiskMap(cfg.risk, bounds=_ground_bounds(ground, width, height))
 
@@ -204,6 +265,9 @@ class Pipeline:
         # Trung vị của độ trễ từng frame chịu được những gián đoạn đó - một
         # khoảng ngủ dài chỉ làm hỏng đúng một mẫu.
         frame_latencies: list[float] = []
+        #: Thời gian đọc + giải mã từng frame (không nằm trong frame_latencies).
+        decode_ms: list[float] = []
+        completed = False
 
         if cfg.video.start_frame:
             cap.set(cv2.CAP_PROP_POS_FRAMES, cfg.video.start_frame)
@@ -211,9 +275,11 @@ class Pipeline:
 
         try:
             while True:
+                t_read = time.perf_counter()
                 ok, frame = cap.read()
                 if not ok:
                     break
+                decode_ms.append((time.perf_counter() - t_read) * 1000.0)
                 if cfg.video.max_frames and processed >= cfg.video.max_frames:
                     break
                 if cfg.video.stride > 1 and (frame_idx % cfg.video.stride):
@@ -225,7 +291,17 @@ class Pipeline:
 
                 # 1. Detection
                 t0 = time.perf_counter()
-                detections = self.detector.detect(frame, frame_idx)
+                try:
+                    detections = self.detector.detect(frame, frame_idx)
+                except Exception:
+                    if not cfg.privacy.enabled:
+                        raise
+                    # Detector lỗi: KHÔNG được ghi frame chưa che. Anonymizer
+                    # nhận None => che toàn khung; tracking coi như không thấy gì.
+                    log.exception("Detector lỗi ở frame %d - che toàn khung", frame_idx)
+                    detections = None
+                raw_detections = detections
+                detections = list(detections or [])
                 # Lọc bbox quá nhỏ ở TẦNG NÀY (không chỉ trong YoloDetector) để
                 # mọi detector đều chịu cùng một giới hạn. Đối tượng nhỏ hơn vài
                 # trăm pixel vuông nằm quá xa camera: vị trí của chúng nhiễu tới
@@ -238,9 +314,16 @@ class Pipeline:
 
                 # 2. Ẩn danh (nếu bật) - làm ngay sau detection để mọi thứ ghi
                 #    ra đĩa từ đây trở đi đều đã được ẩn danh.
+                #    Dùng detection THÔ (trước bộ lọc min_box_area): xe/người ở
+                #    xa quá nhỏ để tính TTC nhưng vẫn có thể lộ biển số/mặt.
+                drop_frame = False
                 if cfg.privacy.enabled:
                     t0 = time.perf_counter()
-                    frame = anonymizer.apply(frame, detections)
+                    anon_frame = anonymizer.apply(frame, raw_detections)
+                    if anon_frame is None:      # fallback="drop": không ghi frame này
+                        drop_frame = True
+                    else:
+                        frame = anon_frame
                     self._record("privacy", time.perf_counter() - t0)
 
                 # 3. Tracking
@@ -266,7 +349,7 @@ class Pipeline:
                         store.add_events(events, session_id)
 
                 # 6. Overlay
-                if overlay is not None and writer is not None:
+                if overlay is not None and writer is not None and not drop_frame:
                     t0 = time.perf_counter()
                     canvas = overlay.draw(
                         frame, tracks, events, conflicts, frame_idx, t, risk_map
@@ -292,10 +375,33 @@ class Pipeline:
                         f"| {1000.0 / max(recent, 1e-6):.1f} FPS xử lý",
                         flush=True,
                     )
+            if processed == 0:
+                # Video rỗng, hỏng, hoặc start_frame vượt quá độ dài: KHÔNG trả về
+                # một kết quả "thành công" 0 sự kiện với FPS vô nghĩa.
+                raise RuntimeError(
+                    f"Không đọc được khung hình nào từ {video_path} "
+                    f"(video rỗng/hỏng hoặc start_frame={cfg.video.start_frame} vượt độ dài)."
+                )
+            completed = True
         finally:
             cap.release()
             if writer is not None:
                 writer.release()
+                from ..privacy.anonymize import marker_path, write_marker
+                if not completed:
+                    # Dừng giữa chừng: file overlay dở dang không được mang dấu
+                    # "đã ẩn danh hoàn tất" và không được để lại như kết quả.
+                    Path(cfg.video.overlay_path).unlink(missing_ok=True)
+                    marker_path(cfg.video.overlay_path).unlink(missing_ok=True)
+                    log.warning("Pipeline dừng giữa chừng - đã xoá overlay dở dang %s",
+                                cfg.video.overlay_path)
+                elif cfg.privacy.enabled:
+                    write_marker(cfg.video.overlay_path, cfg.privacy, anonymizer.stats)
+                elif synthetic_ok:
+                    # Dấu "mô phỏng" chỉ khi nguồn là dữ liệu phát lại từ bộ mô phỏng.
+                    write_marker(cfg.video.overlay_path, cfg.privacy, synthetic=True)
+            if store is not None and session_id is not None and not completed:
+                store.finish_session(processed, status="failed")
 
         # Đóng nốt các episode xung đột còn dở khi video kết thúc - nếu không,
         # mọi tình huống đang diễn ra ở những giây cuối sẽ bị mất.
@@ -318,7 +424,7 @@ class Pipeline:
         behaviors = behavior.classify_all(list(tracker.all_tracks.values()))
 
         if store is not None:
-            store.finish_session(processed)
+            store.finish_session(processed, status="done")
 
         result = PipelineResult(
             events=all_events,
@@ -328,7 +434,7 @@ class Pipeline:
             fps_source=fps,
             duration=processed * max(1, cfg.video.stride) / fps,
             latency={k: float(np.mean(v)) for k, v in self._timings.items() if v},
-            processing_fps=1000.0 / max(med_ms, 1e-6),
+            processing_fps=1000.0 / med_ms if med_ms > 0 else 0.0,
             frame_latency_median_ms=med_ms,
             frame_latency_p95_ms=p95_ms,
             wall_seconds=wall,
@@ -339,19 +445,46 @@ class Pipeline:
             detector=getattr(self.detector, "name", type(self.detector).__name__),
             funnel=dict(self.funnel),
         )
+        result.privacy = anonymizer.stats if cfg.privacy.enabled else None
+        # Tốc độ đầu-cuối (gồm đọc/giải mã video, chờ I/O) - khác processing_fps
+        # (trung vị độ trễ phần xử lý của một frame, KHÔNG gồm giải mã).
+        result.wall_fps = processed / wall if wall > 0 else 0.0
+        result.decode_ms_median = float(np.median(decode_ms)) if decode_ms else 0.0
         return result
 
     # ------------------------------------------------------------------ #
     @staticmethod
-    def export_json(result: PipelineResult, path: str | Path, cfg: Config | None = None) -> None:
-        """Xuất kết quả ra JSON cho dashboard tĩnh và cho bước đánh giá."""
+    def export_json(result: PipelineResult, path: str | Path, cfg: Config | None = None,
+                    trace_s: float = 0.0) -> None:
+        """Xuất kết quả ra JSON cho dashboard tĩnh và cho bước đánh giá.
+
+        ``trace_s`` > 0: kèm theo mỗi sự kiện đoạn quỹ đạo của hai track trong
+        ±``trace_s`` giây quanh đỉnh (thời gian, bbox, điểm neo, toạ độ mặt đất,
+        vận tốc, điểm tin cậy) - đủ để truy nguyên một cảnh báo sai / bỏ sót mà
+        không cần chạy lại video (góp ý mục 5).
+        """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
+        events = [e.to_dict() for e in result.events]
+        if trace_s > 0:
+            for e, d in zip(result.events, events):
+                d["trace"] = {
+                    str(tid): [
+                        {"t": round(s.t, 3), "frame": s.frame_idx,
+                         "bbox": [round(v, 1) for v in s.bbox],
+                         "anchor": [round(v, 1) for v in s.anchor],
+                         "ground": [round(v, 3) for v in s.ground],
+                         "velocity": [round(v, 3) for v in s.velocity],
+                         "score": round(float(s.score), 3)}
+                        for s in result.tracks[tid].history if abs(s.t - e.t) <= trace_s
+                    ] if tid in result.tracks else None
+                    for tid in (e.track_a, e.track_b)
+                }
         payload = {
             "summary": result.summary(),
             "site": cfg.site.name if cfg else "",
-            "events": [e.to_dict() for e in result.events],
+            "events": events,
             "behaviors": [b.to_dict() for b in result.behaviors.values() if b.is_risky],
             "risk_map": result.risk_map.to_payload() if result.risk_map else None,
             "timeline": _timeline(result),

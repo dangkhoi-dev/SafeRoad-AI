@@ -56,6 +56,7 @@ from .encroachment import (
 )
 from .indicators import (
     SHARP_TURN_RATE,
+    lateral_closing_speed,
     lateral_offset,
     NO_COLLISION,
     approach_angle,
@@ -166,6 +167,62 @@ class ConflictDetector:
         self._last_per_frame: dict[tuple[int, int], float] = {}
         region = cfg.analysis_region_px or []
         self._region = [(float(x), float(y)) for x, y in region] if len(region) >= 3 else None
+        #: Số lượt cặp-khung bị cổng cùng làn chặn / được ngoại lệ nhập làn cho
+        #: qua - tách khỏi funnel (funnel chỉ đếm episode).
+        self.gate_log: Counter = Counter()
+
+    def same_lane_gate_blocks(self, tr_a: Track, tr_b: Track, turn_a: float = 0.0,
+                              turn_b: float = 0.0) -> bool:
+        """Toàn bộ điều kiện cổng cùng làn (tách hàm để khoá hành vi ở biên bằng test).
+
+        Chặn khi: cổng bật, góc tiếp cận < ``angle_rear_end`` (ngặt), không xe nào
+        đổi hướng nhanh hơn ``SHARP_TURN_RATE`` (≤ thì vẫn xét) và lệch ngang ≥
+        ``lateral_half_width_m`` (≥ là chặn), trừ ngoại lệ nhập làn nếu bật.
+        """
+        cfg = self.cfg
+        return (cfg.same_lane_gate
+                and approach_angle(tr_a.last, tr_b.last) < cfg.angle_rear_end
+                and max(abs(turn_a), abs(turn_b)) <= SHARP_TURN_RATE
+                and self._lane_gate_blocks(tr_a, tr_b))
+
+    def _lateral_trend(self, tr_a: Track, tr_b: Track) -> float | None:
+        """Tốc độ thu hẹp lệch ngang (m/s) đo trên lịch sử ``lane_gate_cutin_window_s``.
+
+        Chia cửa sổ làm 3 đoạn; chỉ trả về giá trị dương khi lệch ngang giảm ở CẢ
+        BA đoạn (xu hướng bền, không phải một cú rung). ``None`` nếu thiếu lịch sử.
+        """
+        w = self.cfg.lane_gate_cutin_window_s
+        now = tr_a.last.t
+        pts = []
+        for k in (3, 2, 1, 0):
+            t_k = now - w * k / 3.0
+            sa = next((s for s in reversed(tr_a.history) if s.t <= t_k + 1e-6), None)
+            sb = next((s for s in reversed(tr_b.history) if s.t <= t_k + 1e-6), None)
+            if sa is None or sb is None or abs(sa.t - t_k) > w / 3 or abs(sb.t - t_k) > w / 3:
+                return None
+            pts.append(lateral_offset(sa, sb))
+        if not all(b < a for a, b in zip(pts, pts[1:])):
+            return 0.0
+        return (pts[0] - pts[-1]) / w
+
+    def _lane_gate_blocks(self, tr_a: Track, tr_b: Track) -> bool:
+        """Cổng cùng làn có chặn cặp này ở khung hiện tại không (đã biết góc < ngưỡng)."""
+        cfg = self.cfg
+        st_a, st_b = tr_a.last, tr_b.last
+        lat = lateral_offset(st_a, st_b)
+        if lat < cfg.lateral_half_width_m:
+            return False
+        if cfg.lane_gate_cutin_s > 0:
+            if cfg.lane_gate_cutin_mode == "velocity":
+                closing = lateral_closing_speed(st_a, st_b)
+            else:
+                closing = self._lateral_trend(tr_a, tr_b) or 0.0
+            if (closing >= cfg.lane_gate_cutin_min_speed
+                    and lat - closing * cfg.lane_gate_cutin_s < cfg.lateral_half_width_m):
+                self.gate_log["cutin_exempt"] += 1
+                return False
+        self.gate_log["blocked"] += 1
+        return True
 
     # ------------------------------------------------------------------ #
     def update(
@@ -203,11 +260,8 @@ class ConflictDetector:
                     continue
                 if max(st_a.speed, st_b.speed) < cfg.min_abs_speed:
                     continue
-                if (cfg.same_lane_gate
-                        and approach_angle(st_a, st_b) < cfg.angle_rear_end
-                        and max(abs(turn_rate.get(tr_a.track_id, 0.0)),
-                                abs(turn_rate.get(tr_b.track_id, 0.0))) <= SHARP_TURN_RATE
-                        and lateral_offset(st_a, st_b) >= cfg.lateral_half_width_m):
+                if self.same_lane_gate_blocks(tr_a, tr_b, turn_rate.get(tr_a.track_id, 0.0),
+                                              turn_rate.get(tr_b.track_id, 0.0)):
                     # Hai xe đi gần song song nhưng khác làn: không phải đâm đuôi.
                     # Xe đang rẽ gấp thì "cùng làn" không còn nghĩa (giống thứ tự ưu
                     # tiên của classify_conflict) - để TTC/PET quyết định.
@@ -503,6 +557,8 @@ class ConflictDetector:
             pet_source=pet_source,
             pet_times=pet_times,
             contact=contact,
+            t_open=round(ep.start_t, 3),
+            t_emit=round(now, 3),
         )
         if risk_scorer is not None:
             risk_scorer.score_event(event)
@@ -536,6 +592,7 @@ class ConflictDetector:
             rel_speed=round(rel_v, 2), gap=round(gap_now, 2),
             pet_pred=None if pet is None else round(pet, 3),
             pet_source="predicted" if pet is not None else "",
+            t_open=round(t, 3), t_emit=round(t, 3),
         )
         if risk_scorer is not None:
             risk_scorer.score_event(ev)

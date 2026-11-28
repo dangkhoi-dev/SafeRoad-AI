@@ -8,6 +8,7 @@
 // giao diện dashboard, chỉ thay các endpoint /api/* bằng tệp JSON tương ứng.
 // Không cần cài gói npm nào - chỉ dùng thư viện chuẩn của Node.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,18 @@ function yamlString(text, key, fallback) {
   return m ? m[1].trim().replace(/^['"]|['"]$/g, '') : fallback;
 }
 
+// Giống privacy/public_view.py: public_summary - loại có < 5 sự kiện gộp vào "other".
+function pubSummary(sum, k = 5) {
+  const out = { ...sum };
+  if (sum.by_type) {
+    const by = {}; let rest = 0;
+    for (const [t, n] of Object.entries(sum.by_type)) { if (n >= k) by[t] = n; else rest += n; }
+    if (rest) by.other = rest;
+    out.by_type = by;
+  }
+  return out;
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -37,12 +50,51 @@ const results = read('data/outputs/results.json');
 const cfgText = fs.readFileSync(path.join(ROOT, 'configs/synthetic.yaml'), 'utf-8');
 
 // Video minh hoạ: đoạn cắt ngắn đã chuyển mã H.264 để mọi trình duyệt phát được.
+// Trang tĩnh là trang CÔNG KHAI, nên chỉ nhận video MÔ PHỎNG (kind=synthetic,
+// source=simulator) có chữ ký Ed25519 của một khoá trong configs/privacy_trust.yaml
+// và SHA-256 khớp file - cùng quy tắc với privacy/marker.py (F8, F9). Video thật dù
+// đã che cũng không lên trang tĩnh: trang này không có phân quyền.
 const clip = path.join(ROOT, 'docs/assets/demo_overlay.mp4');
-const hasVideo = fs.existsSync(clip);
+function trustedKeys() {
+  const keys = {};
+  try {
+    const text = fs.readFileSync(path.join(ROOT, 'configs/privacy_trust.yaml'), 'utf-8');
+    // Mỗi mục: "- id: <16 hex>" ... "public_key: <64 hex>" ... (tuỳ chọn) "revoked: true"
+    for (const block of text.split(/\n\s*-\s+/).slice(1)) {
+      const pub = (block.match(/public_key:\s*['"]?([0-9a-f]{64})/) || [])[1];
+      if (!pub || /^\s*revoked:\s*true\s*$/m.test(block)) continue;
+      const id = crypto.createHash('sha256').update(Buffer.from(pub, 'hex')).digest('hex').slice(0, 16);
+      keys[id] = pub;
+    }
+  } catch { /* không có file tin cậy => không khoá nào => không video nào */ }
+  return keys;
+}
+function servable(video) {
+  try {
+    const meta = JSON.parse(fs.readFileSync(video + '.privacy.json', 'utf-8'));
+    if (meta.kind !== 'synthetic' || meta.source !== 'simulator') return false;
+    const sha = crypto.createHash('sha256').update(fs.readFileSync(video)).digest('hex');
+    if (sha !== meta.sha256 || !meta.sig || !meta.key_id) return false;
+    const pub = trustedKeys()[meta.key_id];
+    if (!pub) return false;
+    const key = crypto.createPublicKey({
+      key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(pub, 'hex').toString('base64url') },
+      format: 'jwk',
+    });
+    const payload = ['saferoad-privacy-marker/v1', `sha256=${meta.sha256}`, `kind=${meta.kind}`,
+      `source=${meta.source}`, `created=${meta.created}`, `key=${meta.key_id}`].join('\n');
+    return crypto.verify(null, Buffer.from(payload, 'utf-8'), key, Buffer.from(meta.sig, 'hex'));
+  } catch { return false; }
+}
+const hasVideo = fs.existsSync(clip) && servable(clip);
+if (fs.existsSync(clip) && !hasVideo) {
+  console.warn('! Bỏ qua demo_overlay.mp4: không có dấu mô phỏng có chữ ký hợp lệ khớp file.');
+}
 if (hasVideo) fs.copyFileSync(clip, path.join(DATA, 'video.mp4'));
 
 write('summary.json', {
-  summary: results.summary || {},
+  summary: pubSummary(results.summary || {}),
+  restricted: true,
   site: results.site || yamlString(cfgText, 'name', ''),
   site_short: yamlString(cfgText, 'short_name', ''),
   thresholds: {
@@ -53,14 +105,30 @@ write('summary.json', {
   has_video: hasVideo,
 });
 
-// Giống hệt /api/events?limit=2000: mới nhất trước.
-const events = [...(results.events || [])]
-  .sort((a, b) => (b.t || 0) - (a.t || 0))
-  .slice(0, 2000);
-write('events.json', { events, count: events.length });
-write('riskmap.json', results.risk_map || { cells: [], hotspots: [], bounds: null });
-write('timeline.json', { timeline: results.timeline || [] });
-write('behaviors.json', { behaviors: results.behaviors || [] });
+// Trang tĩnh là trang CÔNG KHAI, không đăng nhập: chỉ xuất số liệu GỘP giống hệt
+// điều máy chủ trả cho người chưa đăng nhập (F10) - không danh sách sự kiện, không
+// frame/toạ độ ảnh/mã track, không bảng hành vi theo xe. Bảng gộp do Python tính
+// (saferoad public-view -> data/outputs/public_view.json) và phải khớp SHA-256 của
+// results.json; thiếu hoặc lệch thì trang tĩnh không có số liệu sự kiện nào.
+const resultsSha = crypto.createHash('sha256')
+  .update(fs.readFileSync(path.join(ROOT, 'data/outputs/results.json'))).digest('hex');
+let pub = null;
+try {
+  const pv = read('data/outputs/public_view.json');
+  if (pv.source_sha256 === resultsSha) pub = pv;
+} catch { /* chưa có file */ }
+if (!pub) {
+  console.warn('! data/outputs/public_view.json thiếu hoặc không khớp results.json - chạy:\n' +
+               '    python -m saferoad public-view --results data/outputs/results.json');
+  pub = { k: 5, window_s: 900, grid_m: 10, total_events: 0, hidden_events: 0, buckets: [],
+          timeline: [], by_type: {}, behavior_counts: {},
+          risk_map: { cells: [], hotspots: [], bounds: null } };
+}
+const events = [];
+write('events.json', { events, count: 0, restricted: true, public: pub });
+write('riskmap.json', { ...pub.risk_map, restricted: true });
+write('timeline.json', { timeline: pub.timeline, restricted: true, window_s: pub.window_s, k: pub.k });
+write('behaviors.json', { behaviors: [], restricted: true, counts: pub.behavior_counts });
 
 // Gộp đúng như endpoint /api/evaluation của máy chủ: mô phỏng + lưới điều kiện +
 // dữ liệu thật + hiệu chuẩn, để trang tĩnh và dashboard chạy thật hiện cùng số.
@@ -101,4 +169,4 @@ fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 const files = fs.readdirSync(DATA);
 console.log(`✓ ${path.relative(ROOT, OUT)}/ - index.html + data/{${files.join(', ')}}`);
-console.log(`  ${events.length} sự kiện · video minh hoạ: ${hasVideo ? 'có' : 'không'}`);
+console.log(`  ${pub.total_events} sự kiện (chỉ số liệu gộp, ${pub.buckets.length} ô) · video minh hoạ: ${hasVideo ? 'có' : 'không'}`);

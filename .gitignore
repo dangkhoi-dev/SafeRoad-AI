@@ -56,3 +56,16 @@ data/outputs/**/*.db-shm
 data/outputs/**/*.mp4
 data/yolo_mvti/
 data/outputs/reruns/
+
+# Bí mật và dữ liệu cá nhân — KHÔNG BAO GIỜ commit
+configs/access_users*.json
+configs/marker_signing.key
+*.key
+*.pem
+.env
+.env.*
+data/outputs/*.jsonl
+data/outputs/**/*.jsonl
+
+# File nháp
+Claude outputs/

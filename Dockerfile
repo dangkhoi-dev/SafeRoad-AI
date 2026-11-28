@@ -19,13 +19,19 @@ COPY --chown=user pyproject.toml README.md ./
 COPY --chown=user src ./src
 RUN pip install -e .
 
+# .dockerignore là danh sách CHO PHÉP: các lệnh COPY dưới chỉ mang theo đúng file
+# máy chủ cần (cấu hình YAML, hai model, kết quả JSON máy chủ đọc, video có dấu).
+# Không có access_users.json, nhật ký, nhãn rà soát, dữ liệu thô hay ảnh camera thật.
 COPY --chown=user configs ./configs
 COPY --chown=user scripts/download_assets.py ./scripts/download_assets.py
 COPY --chown=user models ./models
 COPY --chown=user data/outputs ./data/outputs
 COPY --chown=user docs/assets ./docs/assets
-# Thư mục data/samples luôn có (ít nhất .gitkeep); video mẫu là tuỳ chọn.
+# Thư mục data/samples luôn có (ít nhất .gitkeep); video mẫu là tuỳ chọn và chỉ
+# được dùng khi có dấu đã che/mô phỏng hợp lệ (máy chủ kiểm lúc khởi động).
 COPY --chown=user data/samples ./data/samples
+# Người dùng dashboard: đưa nội dung access_users.json (chỉ có mã băm token) vào
+# secret SAFEROAD_ACCESS_JSON của Space/Modal - không bao giờ chép file vào image.
 RUN python scripts/download_assets.py && mkdir -p data/jobs && chown -R user /home/user/app
 
 USER user

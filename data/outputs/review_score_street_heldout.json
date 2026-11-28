@@ -9,7 +9,14 @@
   "kappa_conflict_vs_not": null,
   "raw_agreement": 1.0,
   "n_pairs_for_kappa": 11,
-  "kappa_ok": true,
+  "raw_agreement_count": {
+    "value": 1.0,
+    "num": 11,
+    "den": 11
+  },
+  "kappa_status": "undefined",
+  "kappa_ok": null,
+  "agreement_text": "đồng thuận thô 11/11, kappa không xác định",
   "consensus_counts": {
     "normal": 11
   },
@@ -23,8 +30,18 @@
     "num": 0,
     "den": 0
   },
+  "recall_within_candidates": {
+    "value": null,
+    "num": 0,
+    "den": 0
+  },
   "false_alarms_per_hour": 89.7,
   "misses_per_hour": 0.0,
+  "miss_review": {
+    "status": "reviewed_none_found",
+    "extra_missed": 0,
+    "text": "đã rà toàn video, tìm thấy 0 ca ngoài danh sách"
+  },
   "system_alerts_unlabeled_or_disputed": 0,
   "n_system_alerts": 11,
   "n_reference_conflicts_judged_normal": 0,

@@ -1,0 +1,39 @@
+{
+  "kind": "synthetic",
+  "anonymized": false,
+  "synthetic": true,
+  "source": "simulator",
+  "created": "2026-11-28T06:06:13",
+  "sha256": "02458b40b61a3e73cb7181f2156fdbfff271f7c6450d68921b4bfce234fa19f0",
+  "mode": "failsafe",
+  "method": "pixelate",
+  "fallback": "frame",
+  "hold_frames": 15,
+  "secondary": "none",
+  "stats": {
+    "frames": 600,
+    "faces_blurred": 3493,
+    "plates_blurred": 3042,
+    "held_regions": 9383,
+    "motion_regions": 201,
+    "zone_regions": 0,
+    "secondary_regions": 0,
+    "detector_errors": 1,
+    "dropout_events": 7,
+    "fallback_frames": 8,
+    "dropped_frames": 0,
+    "fallback_reasons": {
+      "light_change": 2,
+      "fallback_hold": 6
+    },
+    "mean_blurred_area": 0.0637,
+    "note": "cảnh mô phỏng (biển số, khuôn mặt giả) đã che bằng v2.2"
+  },
+  "resigned": {
+    "by": "Claude (cùng video mô phỏng; chỉ khác siêu dữ liệu do kho file chèn khi chép)",
+    "previous_sha256": "441b34067863a66b467d15610a336bf26304c926887839a0abb8467f296b1f47",
+    "time": "2026-11-28T06:06:13"
+  },
+  "key_id": "22be155d2008dc54",
+  "sig": "8a8c354e5436ebb02b1ee9b1be1b74aa8b6f6c0795653a7956e475c968e8e61bb5c6fe0328858e55e591abf0085416c12eb6e5e0e3636592ef0d6c01963c7202"
+}

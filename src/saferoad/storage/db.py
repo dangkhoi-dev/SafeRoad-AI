@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     site          TEXT,
     fps           REAL,
     total_frames  INTEGER DEFAULT 0,
-    config_json   TEXT
+    config_json   TEXT,
+    status        TEXT DEFAULT 'running'
 );
 
 CREATE TABLE IF NOT EXISTS events (
@@ -78,6 +79,10 @@ class EventStore:
         self._session_id: int | None = None
         with self._conn() as con:
             con.executescript(SCHEMA)
+            # CSDL tạo từ bản cũ chưa có cột status: thêm vào (phiên cũ = 'unknown').
+            cols = {r[1] for r in con.execute("PRAGMA table_info(sessions)")}
+            if "status" not in cols:
+                con.execute("ALTER TABLE sessions ADD COLUMN status TEXT DEFAULT 'unknown'")
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -110,15 +115,32 @@ class EventStore:
             self._session_id = int(cur.lastrowid)
         return self._session_id
 
-    def finish_session(self, total_frames: int) -> None:
+    def finish_session(self, total_frames: int, status: str = "done") -> None:
+        """Đóng phiên. ``status``: done | failed - phiên dừng giữa chừng không bị
+        hiểu nhầm là đã chạy xong (mặc định lúc mở phiên là 'running')."""
         if self._session_id is None:
             return
         self.flush_frame_stats()
         with self._conn() as con:
             con.execute(
-                "UPDATE sessions SET total_frames = ? WHERE id = ?",
-                (total_frames, self._session_id),
+                "UPDATE sessions SET total_frames = ?, status = ? WHERE id = ?",
+                (total_frames, status, self._session_id),
             )
+
+    def purge_sessions_before(self, cutoff_iso: str) -> int:
+        """Xoá phiên (và sự kiện, thống kê frame) bắt đầu trước ``cutoff_iso``.
+
+        Phục vụ chính sách lưu trữ: dữ liệu sự kiện không chứa ảnh nhưng vẫn có
+        quỹ đạo theo thời gian, nên cũng có thời hạn. Trả về số phiên đã xoá.
+        """
+        with self._conn() as con:
+            ids = [r[0] for r in con.execute(
+                "SELECT id FROM sessions WHERE started_at < ?", (cutoff_iso,))]
+            for sid in ids:
+                con.execute("DELETE FROM events WHERE session_id = ?", (sid,))
+                con.execute("DELETE FROM frame_stats WHERE session_id = ?", (sid,))
+                con.execute("DELETE FROM sessions WHERE id = ?", (sid,))
+        return len(ids)
 
     # ------------------------------------------------------------------ #
     def add_events(self, events: list[ConflictEvent], session_id: int | None = None) -> None:

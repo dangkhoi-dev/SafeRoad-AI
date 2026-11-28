@@ -1,0 +1,23 @@
+{
+  "kind": "synthetic",
+  "anonymized": false,
+  "synthetic": true,
+  "source": "simulator",
+  "created": "2026-11-28T06:06:11",
+  "sha256": "ca083502f652aa0011b38cb9e46221b53d59703e26b9fad592dece503c329992",
+  "mode": "failsafe",
+  "method": "pixelate",
+  "fallback": "frame",
+  "hold_frames": 15,
+  "secondary": "none",
+  "stats": {
+    "note": "video overlay của cảnh mô phỏng (synthetic.yaml), không có người thật"
+  },
+  "resigned": {
+    "by": "Claude (cùng video mô phỏng; chỉ khác siêu dữ liệu do kho file chèn khi chép)",
+    "previous_sha256": "ca083502f652aa0011b38cb9e46221b53d59703e26b9fad592dece503c329992",
+    "time": "2026-11-28T06:06:11"
+  },
+  "key_id": "22be155d2008dc54",
+  "sig": "83c652346125697b6d8911553a1d36899b30d703aaeec05ae084dc4eb16376b014f55cbd01fb7e4f7fb4c5f4ddc8be3f02c6251efd8ac4f37ba9d9dd71933703"
+}

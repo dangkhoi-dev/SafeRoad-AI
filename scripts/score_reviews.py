@@ -9,6 +9,12 @@ data/outputs/review_score_<tập>.json. Thời lượng video lấy từ chính 
 đã sinh ra danh sách ứng viên. `--missed tập=số` là số xung đột người xem thấy
 trong video nhưng KHÔNG có trong danh sách (bỏ sót), sau khi hai người xem lại
 toàn bộ video. Tập không có `--missed` thì để trống bỏ sót/giờ (chưa đếm), không ghi 0.
+
+Ba trạng thái được ghi rõ trong ``miss_review.status`` của file kết quả:
+``not_reviewed`` (không có --missed), ``reviewed_none_found`` (--missed tập=0) và
+``reviewed_found`` (--missed tập=N). Recall toàn video chỉ được tính ở hai trạng
+thái sau. Kiểm tra kappa cũng có ba trạng thái ``kappa_status``: pass / fail /
+undefined (hai người cùng dùng một nhãn duy nhất - KHÔNG phải "đạt").
 """
 
 from __future__ import annotations
@@ -51,6 +57,9 @@ def main() -> int:
     ap.add_argument("--no-rebuild", action="store_true", help="không dựng lại README/báo cáo")
     args = ap.parse_args()
     missed = {k: int(v) for k, v in (m.split("=", 1) for m in args.missed)}
+    if any(v < 0 for v in missed.values()):
+        print("--missed phải ≥ 0")
+        return 2
 
     sets = sorted(p.name[len("review_candidates_"):-4] for p in OUT.glob("review_candidates_*.csv"))
     groups: dict[str, list[Path]] = defaultdict(list)
@@ -77,14 +86,14 @@ def main() -> int:
                              missed.get(name))
         rep["reviewers"] = people
         (OUT / f"review_score_{name}.json").write_text(
-            json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-        k, ag = rep.get("kappa_5class"), rep.get("raw_agreement")
-        kap = (f"κ = {k}" if k is not None else
-               "κ không xác định (cả hai chỉ dùng một nhãn)" if ag is not None else "κ = -")
-        warn = "  ⚠ κ < 0,6: ngồi lại thống nhất cách hiểu rồi gán lại" if rep.get("kappa_ok") is False else ""
+            json.dumps(rep, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+        warn = ("  ⚠ κ < 0,6: ngồi lại thống nhất cách hiểu rồi gán lại"
+                if rep.get("kappa_status") == "fail" else "")
+        rec = (_frac(rep["recall"]) if rep.get("recall") is not None
+               else "chưa tính (chưa rà toàn video)")
         print(f"- {name}: {len(files)} người ({', '.join(people)}), {rep['n_candidates']} ứng viên, "
-              f"trùng nhãn {'-' if ag is None else f'{ag:.0%}'}, {kap}, P = {_frac(rep['precision'])}, "
-              f"R = {_frac(rep['recall'])}, bỏ sót thêm = {missed.get(name, 'chưa đếm')}{warn}")
+              f"{rep['agreement_text']}, P = {_frac(rep['precision'])}, "
+              f"R = {rec}, {rep['miss_review']['text']}{warn}")
         done += 1
 
     if done and not args.no_rebuild:

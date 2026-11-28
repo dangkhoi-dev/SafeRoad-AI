@@ -58,6 +58,8 @@ const F = EV.final, T = EV.tracking, S = EV.setup, SUM = RS.summary;
 // dấu phẩy - hai kiểu số nằm cạnh nhau trong cùng một bảng.
 const n = (v, d = 3) =>
   (v === null || v === undefined) ? '-' : Number(v).toFixed(d).replace('.', ',');
+// F1 null = không xác định (TP = FP = FN = 0) - không in thành 0 hay "-".
+const f1t = (v, d = 3) => (v === null || v === undefined) ? 'không xác định' : n(v, d);
 
 // Nhãn lấy từ evaluation.json có thể do bản code cũ sinh ra với dấu chấm thập
 // phân. Chuẩn hoá tại chỗ in để báo cáo nhất quán mà không phải chạy lại toàn bộ
@@ -377,7 +379,7 @@ children.push(Rich([
 children.push(H2('7.3. Bảng ablation - đóng góp của từng khối'));
 children.push(P('Bật dần từng khối và đo lại, để chứng minh mỗi thành phần đều có đóng góp định lượng được thay vì chỉ có mặt cho đủ sơ đồ.'));
 children.push(T_(['Cấu hình', 'Precision', 'Recall', 'F1', 'TTC MAE', 'Số sự kiện'],
-  abl.map(r => [r.label, n(r.precision), n(r.recall), n(r.f1), r.ttc_mae === null ? '-' : n(r.ttc_mae), r.n_events]),
+  abl.map(r => [r.label, n(r.precision), n(r.recall), f1t(r.f1), r.ttc_mae === null ? '-' : n(r.ttc_mae), r.n_events]),
   [2.2, 0.8, 0.8, 0.7, 0.8, 0.8]));
 children.push(P('Đọc bảng này theo hai chiều:'));
 children.push(Bullet(`Homography làm Recall nhảy từ ${n(rowBy('det_track').recall)} lên ${n(rowBy('homography').recall)} - vì trước đó TTC được tính trên đơn vị pixel, vốn không phải đại lượng vật lý, nên hầu như không sự kiện nào khớp với nhãn chuẩn.`));
@@ -395,7 +397,7 @@ children.push(Bullet(`Cổng khoảng cách là bước có tác dụng lớn nh
 children.push(H2('7.4. Độ bền trước nhiễu detector'));
 children.push(P('Quét mức nhiễu bounding box để trả lời câu hỏi thực tế: khi thay bằng model yếu hơn, hoặc khi camera rung, trời mưa, hệ thống chịu được tới đâu?'));
 children.push(T_(['Nhiễu bbox (px)', 'Precision', 'Recall', 'F1', 'TTC MAE', 'IDF1'],
-  noise.map(r => [n(r.noise_px,1), n(r.precision), n(r.recall), n(r.f1), r.ttc_mae === null ? '-' : n(r.ttc_mae), n(r.idf1)]),
+  noise.map(r => [n(r.noise_px,1), n(r.precision), n(r.recall), f1t(r.f1), r.ttc_mae === null ? '-' : n(r.ttc_mae), n(r.idf1)]),
   [1.2, 0.9, 0.9, 0.9, 0.9, 0.9]));
 children.push(P(`Tracking gần như không suy giảm cho tới mức nhiễu ${n(worst.noise_px,0)} px (IDF1 vẫn ${n(worst.idf1,2)}) nhờ cơ chế nới biên bbox khi ghép. Precision là thành phần nhạy cảm nhất - giảm từ ${n(clean.precision)} xuống ${n(worst.precision)} khi nhiễu tăng từ 0 lên ${n(worst.noise_px,0)} px, cho thấy chất lượng detector là nút thắt chính của toàn hệ thống.`));
 

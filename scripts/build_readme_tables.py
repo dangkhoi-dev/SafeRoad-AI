@@ -27,10 +27,42 @@ def n(v, d=3):
     return f"{v:.{d}f}".replace(".", ",")
 
 
+def f1t(v, d=3):
+    """F1 None = không xác định (TP = FP = FN = 0), KHÔNG in thành 0 hay '-'."""
+    return "không xác định" if v is None else n(v, d)
+
+
 def r(x, d=3):
     if isinstance(x, dict) and "den" in x:
         return f"{n(x['value'], d)} ({x['num']}/{x['den']})"
     return n(x, d)
+
+
+def kappa_txt(x: dict) -> str:
+    """Kappa ba trạng thái. File cũ (chưa có kappa_status) mà kappa null cũng là
+    "không xác định", không phải "đạt"."""
+    k = x.get("kappa_5class")
+    st = x.get("kappa_status") or ("pass" if k is not None and k >= 0.6 else "fail" if k is not None
+                                   else "undefined" if x.get("n_pairs_for_kappa") else "not_computed")
+    c = x.get("raw_agreement_count")
+    if not c and x.get("raw_agreement") is not None and x.get("n_pairs_for_kappa"):
+        c = {"num": round(x["raw_agreement"] * x["n_pairs_for_kappa"]), "den": x["n_pairs_for_kappa"]}
+    raw = f"đồng thuận thô {c['num']}/{c['den']}" if c else ""
+    if st == "undefined":
+        return f"không xác định ({raw})"
+    if st == "not_computed":
+        return "chưa tính"
+    return (f"{n(k)} / {n(x.get('kappa_conflict_vs_not'))} "
+            f"({'đạt' if st == 'pass' else 'không đạt'})")
+
+
+def miss_txt(x: dict) -> str:
+    st = (x.get("miss_review") or {}).get("status")
+    em = x.get("extra_missed")
+    if st is None:
+        st = "not_reviewed" if em is None else "reviewed_none_found" if em == 0 else "reviewed_found"
+    return {"not_reviewed": "chưa rà toàn video", "reviewed_none_found": "đã rà, 0 ca"}.get(
+        st, f"đã rà, thêm {em} ca")
 
 
 def build() -> str:
@@ -49,7 +81,7 @@ def build() -> str:
             "|---|---:|",
             f"| Precision | {r(mt['precision'])} |",
             f"| Recall | {r(mt['recall'])} |",
-            f"| F1 | {n(mt['f1'])} |",
+            f"| F1 | {f1t(mt['f1'])} |",
             f"| TTC MAE | {n(mt['ttc_mae'])} s |",
             f"| PET đo - MAE | {n((pe.get('measured') or {}).get('mae'))} s (n={(pe.get('measured') or {}).get('n', 0)}) |",
             f"| PET ngoại suy - MAE | {n((pe.get('predicted') or {}).get('mae'))} s (n={(pe.get('predicted') or {}).get('n', 0)}) |",
@@ -68,7 +100,7 @@ def build() -> str:
             "|---|---:|---:|---:|",
         ]
         for row in ev["ablation"]["leave_one_out"]:
-            out.append(f"| {row['label']} | {r(row['precision'])} | {r(row['recall'])} | {n(row['f1'])} |")
+            out.append(f"| {row['label']} | {r(row['precision'])} | {r(row['recall'])} | {f1t(row['f1'])} |")
         out.append("")
 
     reals = [("Đại lộ (Kaggle), 300 s, YOLO11n gốc", load("evaluation_street.json")),
@@ -152,20 +184,20 @@ def build() -> str:
         out += [
             "**Cảnh báo so với nhãn xung đột do người rà soát** (`scripts/score_reviews.py`; nhãn gán "
             "trên bản trước cổng cùng làn). "
-            "Kappa \"-\" khi cả hai người chỉ dùng một nhãn (không xác định), khi đó đọc cột trùng nhãn; "
-            "bỏ sót/giờ \"-\" là tập chưa được xem lại toàn bộ video:",
+            "Kappa \"không xác định\" khi cả hai người chỉ dùng một nhãn - KHÔNG phải trạng thái đạt "
+            "ngưỡng κ ≥ 0,6. Recall toàn video và bỏ sót/giờ chỉ có khi tập đã được rà toàn video:",
             "",
-            "| Tập | Ứng viên | Trùng nhãn | Kappa (5 lớp / có-không) | P | R | Báo nhầm/giờ | Bỏ sót/giờ |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|",
+            "| Tập | Ứng viên | Kappa (5 lớp / có-không) | P | R toàn video | Rà bỏ sót | Báo nhầm/giờ | Bỏ sót/giờ |",
+            "|---|---:|---|---:|---:|---|---:|---:|",
         ]
         for f in reviews:
             x = json.loads(f.read_text(encoding="utf-8"))
             name = f.stem.replace("review_score_", "")
-            ag = x.get("raw_agreement")
-            out.append(f"| {name} | {x['n_candidates']} | {'-' if ag is None else f'{ag:.0%}'} | "
-                       f"{n(x.get('kappa_5class'))} / "
-                       f"{n(x.get('kappa_conflict_vs_not'))} | {r(x['precision'])} | "
-                       f"{r(x['recall'])} | {n(x.get('false_alarms_per_hour'), 1)} | "
+            rc = x.get("recall")
+            rec = ("chưa tính" if rc is None else
+                   "chưa đo được (0 sự kiện thật)" if not rc.get("den") else r(rc))
+            out.append(f"| {name} | {x['n_candidates']} | {kappa_txt(x)} | {r(x['precision'])} | "
+                       f"{rec} | {miss_txt(x)} | {n(x.get('false_alarms_per_hour'), 1)} | "
                        f"{n(x.get('misses_per_hour'), 1)} |")
         out.append("")
         h = load("review_score_street_heldout.json")

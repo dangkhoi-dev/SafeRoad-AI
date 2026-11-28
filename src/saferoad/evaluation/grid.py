@@ -23,6 +23,10 @@ DENSITIES: dict[str, float] = {"thua": 0.6, "vua": 1.1, "dong": 1.6}
 CAMERAS: tuple[str, ...] = ("cao_18m", "thap_10m", "xien_45")
 
 
+def _f1(v: float | None) -> str:
+    return "không xác định" if v is None else f"{v:.3f}"
+
+
 def run_grid(
     cfg: Config,
     duration: float = 180.0,
@@ -70,8 +74,8 @@ def run_grid(
                 if progress:
                     f, b = cell["full"], cell["baseline"]
                     print(f"  {dname:5s} {cam:9s} {lname:10s} n_gt={cell['n_gt']:3d}  "
-                          f"đầy đủ F1={f['f1']:.3f} (P={f['precision']['value']}, "
-                          f"R={f['recall']['value']})  baseline F1={b['f1']:.3f}  "
+                          f"đầy đủ F1={_f1(f['f1'])} (P={f['precision']['value']}, "
+                          f"R={f['recall']['value']})  baseline F1={_f1(b['f1'])}  "
                           f"[{time.perf_counter() - t_start:.0f}s]", flush=True)
     return {"cells": cells, "scenarios": scen,
             "params": {"duration": duration, "seed": seed, "densities": densities,

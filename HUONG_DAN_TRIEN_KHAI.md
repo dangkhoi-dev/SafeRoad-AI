@@ -40,6 +40,32 @@ node scripts\build_improvement_report.js
 `node scripts\build_improvement_report.js` cần LibreOffice để xuất PDF; không có thì mở
 `.docx` bằng Word và Lưu thành PDF.
 
+## 2b. Bản v2.2 - kiểm tra độ tin cậy (đánh giá, cổng cùng làn, độ bền)
+
+```powershell
+# Cài đúng phiên bản đã kiểm chứng (241 test qua): xem đầu file requirements-lock.txt
+pip install -r requirements-lock.txt ; pip install -e . --no-deps
+pytest tests -q -p no:cacheprovider
+
+# Cổng cùng làn trên tình huống có đáp án (song song, xe máy nhập làn, bám đuôi, rẽ gấp, đổi FPS, gần/xa)
+python scripts\lane_gate_scenarios.py --out data\outputs\lane_gate_scenarios.json
+python scripts\lane_gate_cutin_tuning.py --mode trend --out data\outputs\lane_gate_cutin_tuning_dev_trend.json
+
+# Đo tốc độ có ghi điều kiện máy (processing_fps KHÔNG gồm giải mã video; wall_fps là đầu-cuối)
+python scripts\benchmark_pipeline.py --config configs\street.yaml --source data\samples\demo_sample.mp4 --out data\outputs\benchmark.json
+
+# Bảng giao nhau train/test (cần data\processed\*.pkl để đếm ID xe)
+python scripts\split_overlap_audit.py
+
+# Đánh giá mù trên camera độc lập: xem docs\protocol_danh_gia_doc_lap_v1.md
+python scripts\independent_eval.py lock --config configs\street.yaml
+python -m saferoad run --config configs\street.yaml --source <video> --no-overlay --no-db --trace-events 3 --output data\outputs\independent\<clip>\gate_on
+python -m saferoad run --config configs\street.yaml --source <video> --no-overlay --no-db --trace-events 3 --no-lane-gate --output data\outputs\independent\<clip>\gate_off
+python scripts\independent_eval.py score --manifest data\outputs\independent\manifest.yaml
+```
+
+Báo cáo đầy đủ của bản v2.2 và bảng bàn giao: `docs/BAO_CAO_v2.2_DANH_GIA.md`.
+
 ## 3. Dashboard tại máy
 
 ```powershell

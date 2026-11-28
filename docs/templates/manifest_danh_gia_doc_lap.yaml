@@ -1,0 +1,21 @@
+# Manifest đánh giá mù trên camera độc lập (scripts/independent_eval.py score).
+# Đường dẫn tương đối tính từ thư mục chứa file này.
+time_tol_s: 2.0        # dung sai thời gian ghép - công bố TRƯỚC khi xem kết quả
+radius_px: 150         # bán kính ghép vị trí (pixel)
+config_lock: config_lock.json
+clips:
+  - clip_id: camA_0001
+    camera_id: camA
+    # independent_camera | same_camera_other_time | same_clip (không độc lập)
+    independence: independent_camera
+    # continuous (video liên tục, dùng tính báo nhầm/giờ) | curated (clip chọn vì có sự kiện hiếm)
+    clip_type: continuous
+    source: "Nguồn video, giấy phép, người quay"
+    conditions: "ngày/đêm, mưa, góc camera, độ cao, độ phân giải"
+    reviewed_range: "toàn bộ 0-600 s"
+    duration_s: 600
+    results_gate_on: camA_0001/gate_on/results.json
+    results_gate_off: camA_0001/gate_off/results.json
+    labels:
+      - camA_0001/labels_nguoi1.csv
+      - camA_0001/labels_nguoi2.csv

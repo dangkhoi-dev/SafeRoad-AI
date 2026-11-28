@@ -253,6 +253,29 @@ def lateral_offset(state_a: TrackState, state_b: TrackState) -> float:
     return abs(ux * dy - uy * dx) / norm
 
 
+def lateral_closing_speed(state_a: TrackState, state_b: TrackState) -> float:
+    """Tốc độ (m/s) mà độ lệch ngang giữa hai xe đang thu hẹp; âm = đang tách ra.
+
+    Đo theo cùng trục với :func:`lateral_offset` (vuông góc hướng đi trung bình).
+    Dùng để nhận biết xe đang nhập làn / tạt đầu: lúc bắt đầu, hai xe còn lệch
+    ngang hơn nửa làn nhưng khoảng lệch đang giảm nhanh.
+    """
+    ux = state_a.velocity[0] + state_b.velocity[0]
+    uy = state_a.velocity[1] + state_b.velocity[1]
+    norm = math.hypot(ux, uy)
+    if norm < 1e-3:
+        return 0.0
+    nx, ny = -uy / norm, ux / norm                # pháp tuyến của hướng đi
+    dx = state_b.ground[0] - state_a.ground[0]
+    dy = state_b.ground[1] - state_a.ground[1]
+    s = nx * dx + ny * dy                         # lệch ngang có dấu
+    rate = nx * (state_b.velocity[0] - state_a.velocity[0]) + ny * (
+        state_b.velocity[1] - state_a.velocity[1])
+    if abs(s) < 1e-9:
+        return 0.0
+    return -math.copysign(1.0, s) * rate
+
+
 def surface_gap(
     state_a: TrackState, state_b: TrackState, cls_a: VehicleClass, cls_b: VehicleClass
 ) -> float:

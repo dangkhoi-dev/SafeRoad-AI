@@ -166,8 +166,10 @@ progress::-webkit-progress-value{background:var(--accent);border-radius:3px}
       <li data-view="review"><span class="ic">✎</span> Rà soát nhãn</li>
     </ul>
     <div class="sidebar-foot">
-      <div>SafeRoad AI v2.0</div>
+      <div>SafeRoad AI v2.3</div>
       <div id="foot-status">Đang tải…</div>
+      <div id="foot-user" style="margin-top:6px"></div>
+      <div style="margin-top:6px;font-size:10px;line-height:1.35;opacity:.75">Video đã che mặt &amp; biển số. Dữ liệu chỉ dùng thống kê an toàn giao lộ, <b>không dùng để xử phạt cá nhân</b>.</div>
     </div>
   </aside>
 
@@ -417,7 +419,7 @@ function api(path){
   return name === 'video' ? 'data/video.mp4' : `data/${name}.json`;
 }
 
-const VI_TYPE = {crossing:'Cắt ngang', turning:'Chuyển hướng', rear_end:'Tạt đầu/đâm đuôi',
+const VI_TYPE = {other:'Loại khác (gộp)', crossing:'Cắt ngang', turning:'Chuyển hướng', rear_end:'Tạt đầu/đâm đuôi',
   head_on:'Đối đầu', lane_change:'Chuyển làn', pedestrian:'Người đi bộ'};
 const VI_CLASS = {pedestrian:'Người đi bộ', bicycle:'Xe đạp', motorcycle:'Xe máy',
   car:'Ô tô', truck:'Xe tải/Bus'};
@@ -428,6 +430,8 @@ const TYPE_COLOR = {crossing:'#f97316', turning:'#3b82f6', rear_end:'#22c55e',
 
 const $ = id => document.getElementById(id);
 const fmt = (v, d=2) => (v===null||v===undefined) ? '-' : Number(v).toFixed(d);
+// F1 null = không xác định (TP = FP = FN = 0) - không hiển thị thành 0.
+const fmtF1 = (v, d=3) => (v===null||v===undefined) ? '<span title="TP = FP = FN = 0">không xác định</span>' : Number(v).toFixed(d);
 const mmss = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
 /* ---------------------------- Điều hướng ---------------------------- */
@@ -462,6 +466,9 @@ async function load(){
     S.data = {sum, riskmap:rm, timeline:tl.timeline||[], behaviors:bh.behaviors||[]};
     S.events = ev.events||[];
     S.filtered = S.events;
+    // Chưa đăng nhập (hoặc trang tĩnh): máy chủ chỉ gửi số liệu gộp (F10).
+    S.pub = ev.restricted ? (ev.public||{}) : null;
+    S.pubBehavior = bh.restricted ? (bh.counts||{}) : null;
     render();
     if (sum.has_video) mountVideo();
     loadEval();
@@ -496,6 +503,39 @@ function render(){
   drawTimeline(); drawTypes();
   fillRecent(); fillHotspots(); buildFilters(); fillEvents();
   fillBehavior(); fillPairs(); fillPerf();
+  if (S.pub) renderPublic();
+}
+
+/* Bản công khai: chỉ bảng gộp theo ô lưới mặt đất và khung 15 phút, ô có ít hơn
+ * k sự kiện bị bỏ. Không mã sự kiện, mốc giây, frame, toạ độ ảnh hay mã track. */
+function renderPublic(){
+  const P = S.pub, k = P.k||5, win = P.window_s||900, g = P.grid_m||10;
+  const NOTE = `Bản công khai: chỉ số liệu gộp theo ô ${g}×${g} m và khung ${Math.round(win/60)} phút; `+
+    `ô có ít hơn ${k} sự kiện bị ẩn (${P.hidden_events||0} sự kiện). Đăng nhập vai trò viewer để xem từng sự kiện.`;
+  const sub = v => v===null||v===undefined ? `&lt;${k}` : v;
+  $('kpi-total-sub').textContent = `số liệu gộp công khai (k ≥ ${k}) · ${fmt((S.data.sum.summary||{}).duration_s,0)}s video`;
+  $('tb-recent').innerHTML = `<tr><td colspan="6" class="empty">${NOTE}</td></tr>`;
+  $('filters').innerHTML = `<span class="hint">${NOTE}</span>`;
+  $('ev-count').textContent = `${(P.buckets||[]).length} ô lưới · ${P.total_events||0} sự kiện`;
+  const th = $('tb-events').parentElement.querySelector('thead');
+  if (th) th.innerHTML = '<tr><th colspan="3">Ô lưới mặt đất</th><th colspan="2">Khung giờ</th>'+
+    '<th class="num">Số sự kiện</th><th colspan="2">Theo loại</th><th class="num">Rủi ro</th></tr>';
+  const det = $('event-detail');
+  if (det) det.innerHTML = `<div class="empty">${NOTE}</div>`;
+  $('tb-events').innerHTML = (P.buckets||[]).map(b=>`
+    <tr><td colspan="3">Ô x ${b.cell_m[0]}–${b.cell_m[2]} m, y ${b.cell_m[1]}–${b.cell_m[3]} m</td>
+      <td colspan="2">${mmss(b.window_s[0])}–${mmss(b.window_s[1])}</td>
+      <td class="num">${b.count} sự kiện</td>
+      <td colspan="2">${Object.entries(b.by_type||{}).map(([t,n])=>`${VI_TYPE[t]||t} ${sub(n)}`).join(' · ')}</td>
+      <td class="num">rủi ro TB ${b.mean_risk} · cao ${sub(b.high_risk)}</td></tr>`).join('')
+    || `<tr><td colspan="9" class="empty">Không ô nào đủ ${k} sự kiện để công bố</td></tr>`;
+  const bc = S.pubBehavior||{};
+  $('tb-behavior').innerHTML = Object.entries(bc).map(([lb,n])=>`<tr>
+    <td>-</td><td><span class="badge b-low">${lb}</span></td><td class="num">${n} lượt</td>
+    <td><span class="chip">số đếm gộp</span></td></tr>`).join('') +
+    `<tr><td colspan="4" class="empty">Bảng theo từng phương tiện chỉ dành cho người đăng nhập; `+
+    `công cụ không dùng để xử phạt cá nhân.</td></tr>`;
+  $('tb-pairs').innerHTML = `<tr><td colspan="4" class="empty">${NOTE}</td></tr>`;
 }
 
 function fillRecent(){
@@ -684,12 +724,13 @@ function drawTimeline(){
   const {g,w,h} = p, d = S.data.timeline||[];
   if(!d.length){ g.fillStyle='#5c6a7d'; g.fillText('Chưa có dữ liệu',w/2-40,h/2); return; }
   const pad={l:28,r:8,t:10,b:22};
-  const maxY = Math.max(1,...d.map(x=>x.count));
+  // Bản công khai: khung có ít hơn k sự kiện mang giá trị null (bị ẩn) => vẽ 0.
+  const maxY = Math.max(1,...d.map(x=>x.count||0));
   axes(g,w,h,pad,maxY);
   const bw = (w-pad.l-pad.r)/d.length;
   d.forEach((x,i)=>{
-    const bh = (h-pad.t-pad.b)*x.count/maxY;
-    const bhs = (h-pad.t-pad.b)*x.severe/maxY;
+    const bh = (h-pad.t-pad.b)*(x.count||0)/maxY;
+    const bhs = (h-pad.t-pad.b)*(x.severe||0)/maxY;
     g.fillStyle='#f97316';
     g.fillRect(pad.l+i*bw+1, h-pad.b-bh, Math.max(1,bw-2), bh);
     g.fillStyle='#ef4444';
@@ -830,13 +871,13 @@ async function loadEval(){
         Object.entries(cc.matrix||{}).map(([k,row])=>`<tr><td>${{near_miss:'Near-miss',collision:'Va chạm',no_label:'Không có nhãn (báo nhầm)'}[k]||k}</td><td class="num">${row.near_miss}</td><td class="num">${row.body_overlap}</td><td class="num">${row.collision_suspected}</td></tr>`))+
       `<div class="metrics-note">Recall near-miss ${R(M.by_kind.near_miss.recall)} · Recall va chạm ${R(M.by_kind.collision.recall)}</div>`;
     const ab=(d.ablation||{});
-    const abRow=r=>`<tr><td>${r.label}</td><td class="num">${R(r.precision)}</td><td class="num">${R(r.recall)}</td><td class="num">${fmt(r.f1,3)}</td><td class="num">${r.ttc_mae===null?'-':fmt(r.ttc_mae,3)}</td><td class="num">${r.n_emitted}</td><td class="num">${r.n_ignored_outside}</td></tr>`;
+    const abRow=r=>`<tr><td>${r.label}</td><td class="num">${R(r.precision)}</td><td class="num">${R(r.recall)}</td><td class="num">${fmtF1(r.f1)}</td><td class="num">${r.ttc_mae===null?'-':fmt(r.ttc_mae,3)}</td><td class="num">${r.n_emitted}</td><td class="num">${r.n_ignored_outside}</td></tr>`;
     h+=`<h3 style="margin-top:16px">4. Ablation bỏ từng khối (cùng mẫu, cùng seed)</h3>`+T(['Cấu hình','#Precision','#Recall','#F1','#TTC MAE','#Phát ra','#Ngoài vùng'],(ab.leave_one_out||[]).map(abRow));
     h+=`<h3 style="margin-top:16px">5. Ablation cộng dồn từ baseline</h3>`+T(['Cấu hình','#Precision','#Recall','#F1','#TTC MAE','#Phát ra','#Ngoài vùng'],(ab.cumulative||[]).map(abRow));
     if(d.grid&&d.grid.cells){
       h+=`<h3 style="margin-top:16px">6. Lưới mật độ × camera × ánh sáng (đại diện bằng chất lượng detector)</h3>`+
         T(['Mật độ','Camera','Ánh sáng','#Nhãn','#F1 đầy đủ','#F1 baseline','#F1 PET cũ','#Báo nhầm/giờ'],
-          d.grid.cells.map(c=>`<tr><td>${c.density}</td><td>${c.camera}</td><td>${c.light}</td><td class="num">${c.n_gt}</td><td class="num">${fmt(c.full.f1,3)}</td><td class="num">${fmt(c.baseline.f1,3)}</td><td class="num">${fmt(c.old_pet.f1,3)}</td><td class="num">${c.full.fa_per_hour}</td></tr>`));
+          d.grid.cells.map(c=>`<tr><td>${c.density}</td><td>${c.camera}</td><td>${c.light}</td><td class="num">${c.n_gt}</td><td class="num">${fmtF1(c.full.f1)}</td><td class="num">${fmtF1(c.baseline.f1)}</td><td class="num">${fmtF1(c.old_pet.f1)}</td><td class="num">${c.full.fa_per_hour}</td></tr>`));
     }
     const real=d.real||{};
     const REAL_VI={street:'Đại lộ 0-300 s · YOLO11n gốc',street_pretrained_test:'Đại lộ, đoạn test 220-300 s · YOLO11n gốc',
@@ -950,7 +991,7 @@ async function openSet(name){
   RV.set=name; RV.labels={};
   const d=await fetch('/api/review/'+name+(name==='job'?'?job='+S.job:'')).then(r=>r.json());
   RV.rows=d.rows||[];
-  $('rv-video').innerHTML=d.video?`<video id="rv-v" controls preload="metadata" src="${d.video}"></video><div id="rv-mark" class="rv-mark"></div>`:'<div class="video-empty">Video gốc không có trên máy chủ này - mở video bằng trình phát trên máy, tua tới cột t (s).</div>';
+  $('rv-video').innerHTML=d.video?`<video id="rv-v" controls preload="metadata" src="${d.video}"></video><div id="rv-mark" class="rv-mark"></div>`:'<div class="video-empty">Không có video đã ẩn danh cho danh sách này (video gốc chưa che không bao giờ được phát qua dashboard), hoặc bạn chưa đăng nhập vai trò reviewer.</div>';
   const L=['','near_miss','collision','normal','overlap_artifact','unclear'];
   $('rv-body').innerHTML=RV.rows.map((r,i)=>`<tr><td>${r.candidate_id}</td><td class="rv-m">${r.source}</td><td class="num">${fmt(r.t_s,2)}</td>
     <td>${r.track_a||r.gt_object_a||''}-${r.track_b||r.gt_object_b||''}</td><td class="num rv-m">${r.ttc_s===''||r.ttc_s===null?'-':fmt(r.ttc_s,2)}</td>
@@ -1008,6 +1049,23 @@ window.addEventListener('resize', ()=>{
   if($('view-analysis').classList.contains('on')){ drawTTC(); drawRiskHist(); }
 });
 load();
+
+/* --------------------------- Đăng nhập / vai trò --------------------------- */
+async function initUser(){
+  const el=document.getElementById('foot-user'); if(!el) return;
+  let me=null; try{ const r=await fetch('/api/whoami'); if(r.ok) me=await r.json(); }catch(e){}
+  if(!me){ el.innerHTML=''; return; }
+  const btn=me.user==='anonymous'
+    ? '<button class="btn ghost" id="btn-login" style="padding:2px 8px">Đăng nhập</button>'
+    : '<button class="btn ghost" id="btn-logout" style="padding:2px 8px">Đăng xuất</button>';
+  el.innerHTML=`<span>${me.user==='anonymous'?'Khách':me.user} · <b>${me.role}</b></span> ${btn}`;
+  const li=document.getElementById('btn-login'), lo=document.getElementById('btn-logout');
+  if(li) li.onclick=async()=>{ const t=prompt('Nhập token truy cập (do quản trị viên cấp):'); if(!t) return;
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});
+    if(r.ok) location.reload(); else alert('Token không hợp lệ'); };
+  if(lo) lo.onclick=async()=>{ await fetch('/api/logout',{method:'POST'}); location.reload(); };
+}
+if(!(window.SAFEROAD_STATIC)) initUser();
 </script>
 </body>
 </html>

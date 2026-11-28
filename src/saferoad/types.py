@@ -348,6 +348,13 @@ class ConflictEvent:
     pet_times: dict[str, Any] = field(default_factory=dict)
     #: Kết cục: near_miss | body_overlap | collision_suspected.
     contact: str = "near_miss"
+    #: Mốc thời gian (giây video) episode mở - từ đây ``active_alerts`` đã hiện
+    #: cảnh báo tạm thời trên overlay. ``None`` với sự kiện từ nguồn khác.
+    t_open: float | None = None
+    #: Mốc thời gian (giây video) sự kiện được CHỐT và ghi vào kết quả/CSDL.
+    #: ``t`` là đỉnh nguy hiểm (TTC nhỏ nhất); phần mềm chỉ phát sự kiện chốt
+    #: sau khi episode kết thúc + chờ đo PET, nên ``t_emit - t`` là độ trễ chốt.
+    t_emit: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
